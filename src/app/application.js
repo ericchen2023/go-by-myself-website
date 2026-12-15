@@ -12,7 +12,7 @@ import {
 } from './components.js';
 import { clearVehicleMotionState, createRouteSelector, progressAlongJourney } from '../map/map-view.js';
 import { estimateRemainingSeconds, trackProgress } from '../domain/arrival.js';
-import { DELIVERY_LOCATIONS, journeyToDraw, locationByCode } from '../map/route-graph.js';
+import { DEFAULT_SITE_ID, journeyToDraw, locationByCode, locationsForSite, siteOfCode, sitesWithService } from '../map/route-graph.js';
 import { ITEM_TYPES, maskEmail, maskPhone, validateDeliveryInput } from '../domain/validation.js';
 import { compartmentRequest, notificationCopy, pickupPhase, recipientNotice, stepForStatus, unreachableFrom } from '../domain/presentation.js';
 import { routeValidationView } from '../operator/route-validation-view.js';
@@ -56,6 +56,8 @@ export class Application {
     this.arrivalJourneyKey = null;
     this.busy = false;
     this.operatorSelection = { vehicleId: '', legId: '' };
+    /** 寄件人在第一步選的場地；還沒選時由已選的放件站推出。 @type {string|null} */
+    this.siteId = null;
     this.route = window.location.pathname;
     /** 已經取過內容的那一筆，避免同一頁重複去拿。 */
     this.loadedPickupRef = '';
@@ -267,8 +269,41 @@ export class Application {
     );
   }
 
+  /** 目前要顯示的場地：明確選過的優先，否則跟著已選的放件站，都沒有就用預設。 */
+  #currentSiteId() {
+    return this.siteId ?? siteOfCode(this.state.draft.pickupCode) ?? DEFAULT_SITE_ID;
+  }
+
+  /**
+   * 不同場地之間沒有路，所以換場地時，先前選的站一律清掉 —— 留著就會組出一張
+   * 伺服器必定拒絕的單。只有一個場地開放時不顯示選擇。
+   * @param {string} currentSite
+   */
+  #sitePicker(currentSite) {
+    const sites = sitesWithService(this.state.servicePairs);
+    if (sites.length < 2) return null;
+    return el('div', { className: 'segmented-tabs site-picker', role: 'group', 'aria-label': '投遞場地' },
+      ...sites.map((site) => el('button', {
+        type: 'button',
+        'aria-pressed': site.id === currentSite ? 'true' : 'false',
+        className: site.id === currentSite ? 'is-active' : '',
+        'data-site-id': site.id,
+        onclick: () => {
+          if (site.id === currentSite) return;
+          this.siteId = site.id;
+          const draft = this.state.draft;
+          if (siteOfCode(draft.pickupCode) !== site.id || siteOfCode(draft.dropoffCode) !== site.id) {
+            this.adapter.saveDraft({ pickupCode: '', dropoffCode: '' });
+          }
+          this.render();
+        }
+      }, site.name))
+    );
+  }
+
   #pickupStep() {
     const selected = this.state.draft.pickupCode;
+    const currentSite = this.#currentSiteId();
     const continueAction = el('div', { className: 'map-list-footer' },
       el('div', { className: 'selection-status', role: 'status' },
         selected
@@ -284,6 +319,7 @@ export class Application {
     const routeSelector = createRouteSelector({
       id: 'pickup-location',
       label: '選取放置物品地點',
+      siteId: currentSite,
       selectedCode: selected,
       pickupCode: selected,
       interactive: true,
@@ -295,6 +331,7 @@ export class Application {
         el('h1', {}, '你要在哪裡放入物品？'),
         el('p', {}, '以下站點目前僅供專題展示；實際停靠位置仍需校方與車輛團隊確認。')
       ),
+      this.#sitePicker(currentSite),
       routeSelector
     ));
   }
@@ -329,7 +366,8 @@ export class Application {
       };
     };
     const unreachable = unreachableFrom(
-      draft.pickupCode, this.state.servicePairs, DELIVERY_LOCATIONS.map((location) => location.code));
+      draft.pickupCode, this.state.servicePairs,
+      locationsForSite(siteOfCode(draft.pickupCode) ?? this.#currentSiteId()).map((location) => location.code));
     form.append(createRouteSelector({
       id: 'dropoff-location',
       label: '選取收件地點',

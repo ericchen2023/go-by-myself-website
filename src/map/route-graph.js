@@ -1,11 +1,34 @@
 import routeGraph from '../../contracts/route-graph.v5.json';
+import huachuangGraph from '../../contracts/route-graph.huachuang-v1.json';
 
+/**
+ * Each physical site has its own canonical graph. Sites never share a node, an
+ * edge or a stop code, and no edge joins one site to another — so a shortest
+ * route between stops on different sites is always empty, which is exactly
+ * what the server enforces too.
+ */
+export const DEFAULT_SITE_ID = 'campus';
+const SITE_GRAPHS = Object.freeze([
+  Object.freeze({ id: 'campus', name: '校園', graph: routeGraph }),
+  Object.freeze({ id: 'huachuang', name: '花創展場', graph: huachuangGraph })
+]);
+
+export const SITES = Object.freeze(SITE_GRAPHS.map((site) => Object.freeze({
+  id: site.id,
+  name: site.name,
+  routeGraphVersion: site.graph.version,
+  routeGraphChecksum: site.graph.checksum
+})));
+
+// The campus graph stays the default the rest of the app was built around.
 export const ROUTE_GRAPH_VERSION = routeGraph.version;
 export const ROUTE_GRAPH_CHECKSUM = routeGraph.checksum;
 
-export const ROUTE_NODES = Object.freeze(routeGraph.nodes.map((node) => Object.freeze({ ...node })));
+const ALL_NODES = Object.freeze(SITE_GRAPHS.flatMap((site) => site.graph.nodes.map((node) => Object.freeze({ ...node, siteId: site.id }))));
+/** Nodes of the default (campus) site. */
+export const ROUTE_NODES = Object.freeze(ALL_NODES.filter((node) => node.siteId === DEFAULT_SITE_ID));
 
-const nodeById = new Map(ROUTE_NODES.map((node) => [node.id, node]));
+const nodeById = new Map(ALL_NODES.map((node) => [node.id, node]));
 
 /**
  * An edge is a polyline, not a straight line: the canonical graph carries the
@@ -38,9 +61,14 @@ function edge(id, fromNodeId, toNodeId, points = []) {
   });
 }
 
-export const ROUTE_EDGES = Object.freeze(routeGraph.edges.map((item) => edge(item.id, item.fromNodeId, item.toNodeId, item.points)));
+const ALL_EDGES = Object.freeze(SITE_GRAPHS.flatMap((site) => site.graph.edges.map((item) => Object.freeze({
+  ...edge(item.id, item.fromNodeId, item.toNodeId, item.points),
+  siteId: site.id
+}))));
+/** Edges of the default (campus) site. */
+export const ROUTE_EDGES = Object.freeze(ALL_EDGES.filter((item) => item.siteId === DEFAULT_SITE_ID));
 
-const edgeById = new Map(ROUTE_EDGES.map((item) => [item.id, item]));
+const edgeById = new Map(ALL_EDGES.map((item) => [item.id, item]));
 
 /**
  * The drawn path for one edge, oriented the way it is travelled. Callers must
@@ -145,11 +173,48 @@ export function stagingOriginFor(pickupNodeId) {
   return pickupNodeId === VEHICLE_STAGING_NODE_ID ? VEHICLE_STAGING_ALTERNATE_NODE_ID : VEHICLE_STAGING_NODE_ID;
 }
 
-export const DELIVERY_LOCATIONS = Object.freeze(routeGraph.locations.map((location) => Object.freeze({ ...location })));
+const ALL_LOCATIONS = Object.freeze(SITE_GRAPHS.flatMap((site) => site.graph.locations.map((location) => Object.freeze({ ...location, siteId: site.id }))));
+/** Stops of the default (campus) site. */
+export const DELIVERY_LOCATIONS = Object.freeze(ALL_LOCATIONS.filter((location) => location.siteId === DEFAULT_SITE_ID));
 
 /** @param {string} code */
 export function locationByCode(code) {
-  return DELIVERY_LOCATIONS.find((location) => location.code === code) ?? null;
+  return ALL_LOCATIONS.find((location) => location.code === code) ?? null;
+}
+
+/** @param {string|null|undefined} id */
+export function siteById(id) {
+  return SITES.find((site) => site.id === id) ?? null;
+}
+
+/** Which site a stop belongs to, or null for an unknown code. @param {string|null|undefined} code */
+export function siteOfCode(code) {
+  return code ? locationByCode(code)?.siteId ?? null : null;
+}
+
+/** @param {string} siteId */
+export function locationsForSite(siteId) {
+  return ALL_LOCATIONS.filter((location) => location.siteId === siteId);
+}
+
+/** @param {string} siteId */
+export function edgesForSite(siteId) {
+  return ALL_EDGES.filter((item) => item.siteId === siteId);
+}
+
+/** @param {string} siteId */
+export function nodesForSite(siteId) {
+  return ALL_NODES.filter((node) => node.siteId === siteId);
+}
+
+/**
+ * Sites that have at least one bookable pair, in SITES order. A site whose
+ * pairs have not been offered yet stays out of the picker entirely.
+ * @param {{fromStopCode: string}[]|undefined} servicePairs
+ */
+export function sitesWithService(servicePairs) {
+  const offered = new Set((servicePairs ?? []).map((pair) => siteOfCode(pair.fromStopCode)).filter(Boolean));
+  return SITES.filter((site) => offered.has(site.id));
 }
 
 /**
@@ -161,15 +226,15 @@ export function shortestRoute(fromNodeId, toNodeId) {
   if (!nodeById.has(fromNodeId) || !nodeById.has(toNodeId)) return [];
   /** @type {Map<string, Array<{edge: typeof ROUTE_EDGES[number], next: string, forward: boolean}>>} */
   const adjacency = new Map();
-  for (const node of ROUTE_NODES) adjacency.set(node.id, []);
-  for (const item of ROUTE_EDGES) {
+  for (const node of ALL_NODES) adjacency.set(node.id, []);
+  for (const item of ALL_EDGES) {
     adjacency.get(item.fromNodeId)?.push({ edge: item, next: item.toNodeId, forward: true });
     adjacency.get(item.toNodeId)?.push({ edge: item, next: item.fromNodeId, forward: false });
   }
 
-  const distances = new Map(ROUTE_NODES.map((node) => [node.id, Number.POSITIVE_INFINITY]));
+  const distances = new Map(ALL_NODES.map((node) => [node.id, Number.POSITIVE_INFINITY]));
   const previous = new Map();
-  const open = new Set(ROUTE_NODES.map((node) => node.id));
+  const open = new Set(ALL_NODES.map((node) => node.id));
   distances.set(fromNodeId, 0);
 
   while (open.size) {
@@ -226,12 +291,25 @@ export function positionAlongRoute(route, overallProgress) {
 }
 
 export function assertRouteGraphIntegrity() {
-  const edgeEndpoints = new Set(ROUTE_EDGES.flatMap((item) => [item.fromNodeId, item.toNodeId]));
-  for (const location of DELIVERY_LOCATIONS) {
-    if (!edgeEndpoints.has(location.routeNodeId)) throw new Error(`${location.code} is not on a route endpoint`);
+  for (const site of SITES) {
+    const siteNodes = new Set(nodesForSite(site.id).map((node) => node.id));
+    const edgeEndpoints = new Set(edgesForSite(site.id).flatMap((item) => [item.fromNodeId, item.toNodeId]));
+    for (const item of edgesForSite(site.id)) {
+      if (!siteNodes.has(item.fromNodeId) || !siteNodes.has(item.toNodeId)) throw new Error(`${item.id} leaves site ${site.id}`);
+    }
+    for (const location of locationsForSite(site.id)) {
+      if (!edgeEndpoints.has(location.routeNodeId)) throw new Error(`${location.code} is not on a route endpoint`);
+    }
   }
   if (new Set(DELIVERY_LOCATIONS.map((location) => location.code)).size !== 4) {
     throw new Error('Expected exactly four unique delivery locations');
+  }
+  for (const [label, ids] of [
+    ['stop code', ALL_LOCATIONS.map((location) => location.code)],
+    ['node id', ALL_NODES.map((node) => node.id)],
+    ['edge id', ALL_EDGES.map((item) => item.id)]
+  ]) {
+    if (new Set(ids).size !== ids.length) throw new Error(`Duplicate ${label} across sites`);
   }
   return true;
 }

@@ -343,6 +343,12 @@ h2 { font-size: clamp(1.4rem, 2.5vw, 2.1rem); }
   fill: none; stroke: #96a9a0; stroke-linecap: round; stroke-linejoin: round; stroke-width: 6;
 }
 .route-arrow { fill: var(--pine); }
+.map-landmark__wall {
+  fill: none; stroke: var(--line-strong); stroke-linecap: square; stroke-width: 9;
+}
+.map-landmark__label {
+  fill: var(--muted); font-family: var(--font-body); font-size: 24px; font-weight: 700; letter-spacing: .2em;
+}
 .map-station-label {
   fill: var(--ink-strong); font-family: var(--font-body); font-size: 22px; font-weight: 790;
   paint-order: stroke; stroke: #eef3ee; stroke-linecap: round; stroke-linejoin: round; stroke-width: 11px;

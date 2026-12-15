@@ -1,8 +1,8 @@
 import { el } from '../app/dom.js';
-import { DELIVERY_LOCATIONS, ROUTE_EDGES, ROUTE_NODES, pointAlongEdge, shortestRoute } from './route-graph.js';
+import { DEFAULT_SITE_ID, DELIVERY_LOCATIONS, SITES, edgesForSite, locationsForSite, nodesForSite, pointAlongEdge, shortestRoute, siteById, siteOfCode } from './route-graph.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const nodeById = new Map(ROUTE_NODES.map((node) => [node.id, node]));
+const nodeById = new Map(SITES.flatMap((site) => nodesForSite(site.id)).map((node) => [node.id, node]));
 const vehicleMotionStates = new Map();
 
 /** @param {string} id */
@@ -19,15 +19,46 @@ const STOP_APPROACHES = Object.freeze({
   LIBRARY: Object.freeze({ dx: 0, dy: 0, bendDx: 0, bendDy: 0 }),
   HSS2: Object.freeze({ dx: 48, dy: 82, bendDx: 14, bendDy: 29 }),
   HSS1: Object.freeze({ dx: 44, dy: 88, bendDx: 12, bendDy: 31 }),
-  ADMIN: Object.freeze({ dx: 0, dy: 0, bendDx: 0, bendDy: 0 })
+  ADMIN: Object.freeze({ dx: 0, dy: 0, bendDx: 0, bendDy: 0 }),
+  MAIN_GATE: Object.freeze({ dx: 0, dy: 0, bendDx: 0, bendDy: 0 }),
+  SIDE_GATE: Object.freeze({ dx: 0, dy: 0, bendDx: 0, bendDy: 0 })
 });
 
 const STOP_LABELS = Object.freeze({
   LIBRARY: { x: 128, y: 354, anchor: 'middle' },
   HSS2: { x: 430, y: 546, anchor: 'middle' },
   HSS1: { x: 695, y: 450, anchor: 'middle' },
-  ADMIN: { x: 887, y: 94, anchor: 'middle' }
+  ADMIN: { x: 887, y: 94, anchor: 'middle' },
+  MAIN_GATE: { x: 430, y: 84, anchor: 'middle' },
+  SIDE_GATE: { x: 430, y: 584, anchor: 'middle' }
 });
+
+/**
+ * Presentation-only context drawn under a site's route: the exhibition hall
+ * the Huachuang route runs around, with its two gates as gaps in the wall.
+ * It carries no contract meaning — positions still come only from edges.
+ */
+const SITE_LANDMARKS = Object.freeze({
+  huachuang: Object.freeze({
+    label: { x: 410, y: 335, text: '展場' },
+    walls: Object.freeze([
+      'M 395 180 H 190 V 470 H 395',
+      'M 465 180 H 690 V 470 H 465'
+    ])
+  })
+});
+
+/** @param {SVGSVGElement} svg @param {string} siteId */
+function appendSiteLandmarks(svg, siteId) {
+  const landmark = SITE_LANDMARKS[siteId];
+  if (!landmark) return;
+  const layer = svgElement('g', { class: 'map-landmark', 'aria-hidden': 'true' });
+  for (const d of landmark.walls) layer.append(svgElement('path', { d, class: 'map-landmark__wall' }));
+  const text = svgElement('text', { x: landmark.label.x, y: landmark.label.y, 'text-anchor': 'middle', class: 'map-landmark__label' });
+  text.textContent = landmark.label.text;
+  layer.append(text);
+  svg.append(layer);
+}
 
 /** @param {string} code */
 function stopApproach(code) {
@@ -80,7 +111,7 @@ function appendMapFoundation(svg, id) {
   );
 }
 
-const edgeById = new Map(ROUTE_EDGES.map((edge) => [edge.id, edge]));
+const edgeById = new Map(SITES.flatMap((site) => edgesForSite(site.id)).map((edge) => [edge.id, edge]));
 
 /** @param {ReadonlyArray<readonly number[]>} vertices */
 function toPath(vertices) {
@@ -153,9 +184,10 @@ function markerPointFromSvg(svg, position) {
 }
 
 /** @param {SVGSVGElement} svg @param {Set<string>} activeEdges @param {string} id */
-function appendRouteNetwork(svg, activeEdges, id, showWholeNetwork = true) {
+function appendRouteNetwork(svg, activeEdges, id, showWholeNetwork = true, siteId = DEFAULT_SITE_ID) {
   const routeLayer = svgElement('g', { class: 'route-layer', 'aria-hidden': 'true' });
-  const visibleEdges = showWholeNetwork ? ROUTE_EDGES : ROUTE_EDGES.filter((edge) => activeEdges.has(edge.id));
+  const siteEdges = edgesForSite(siteId);
+  const visibleEdges = showWholeNetwork ? siteEdges : siteEdges.filter((edge) => activeEdges.has(edge.id));
   for (const edge of visibleEdges) {
     routeLayer.append(svgElement('path', {
       d: edge.svgPathD,
@@ -172,9 +204,9 @@ function appendRouteNetwork(svg, activeEdges, id, showWholeNetwork = true) {
 }
 
 /** @param {SVGSVGElement} svg */
-function appendStopApproaches(svg, shownCodes) {
+function appendStopApproaches(svg, shownCodes, siteId = DEFAULT_SITE_ID) {
   const layer = svgElement('g', { class: 'approach-layer', 'aria-hidden': 'true' });
-  for (const location of DELIVERY_LOCATIONS) {
+  for (const location of locationsForSite(siteId)) {
     if (shownCodes && !shownCodes.has(location.code)) continue;
     const vertices = stopApproachVertices(location.code);
     if (vertices.length < 2) continue;
@@ -225,9 +257,9 @@ function appendJourneyRoute(svg, id, parts, position) {
 }
 
 /** @param {SVGSVGElement} svg */
-function appendStationLabels(svg, shownCodes) {
+function appendStationLabels(svg, shownCodes, siteId = DEFAULT_SITE_ID) {
   const layer = svgElement('g', { class: 'map-station-labels', 'aria-hidden': 'true' });
-  for (const location of DELIVERY_LOCATIONS) {
+  for (const location of locationsForSite(siteId)) {
     if (shownCodes && !shownCodes.has(location.code)) continue;
     const label = STOP_LABELS[location.code];
     if (!label) continue;
@@ -432,8 +464,13 @@ export function createRoutePreview() {
   return wrapper;
 }
 
-/** @param {{id:string,label:string,hint?:string,selectedCode?:string,pickupCode?:string,dropoffCode?:string,disabledCodes?:string[],interactive?:boolean,compact?:boolean,showLocationList?:boolean,footer?:Node|null,activeEdgeIds?:string[],onlyDeliveryStops?:boolean,activeRouteParts?:Array<{edgeId:string,fromNodeId:string,toNodeId:string,forward:boolean,length:number}>,vehiclePosition?:{segmentId:string,progress:number}|null,animateVehicle?:boolean,onSelect?:(code:string)=>void}} options */
+/** @param {{id:string,label:string,siteId?:string,hint?:string,selectedCode?:string,pickupCode?:string,dropoffCode?:string,disabledCodes?:string[],interactive?:boolean,compact?:boolean,showLocationList?:boolean,footer?:Node|null,activeEdgeIds?:string[],onlyDeliveryStops?:boolean,activeRouteParts?:Array<{edgeId:string,fromNodeId:string,toNodeId:string,forward:boolean,length:number}>,vehiclePosition?:{segmentId:string,progress:number}|null,animateVehicle?:boolean,onSelect?:(code:string)=>void}} options */
 export function createRouteSelector(options) {
+  // 一張地圖只畫一個場地。沒有明說時，從已選的站推出場地；都沒有就用預設。
+  const siteId = options.siteId
+    ?? siteOfCode(options.selectedCode) ?? siteOfCode(options.pickupCode) ?? siteOfCode(options.dropoffCode)
+    ?? DEFAULT_SITE_ID;
+  const siteLocations = locationsForSite(siteId);
   const disabled = new Set(options.disabledCodes ?? []);
   const activeEdges = new Set(options.activeEdgeIds ?? []);
   const interactive = options.interactive ?? true;
@@ -447,6 +484,7 @@ export function createRouteSelector(options) {
     id: `${options.id}-svg`, viewBox: '0 0 1000 650', class: 'route-map', role: interactive ? 'group' : 'img', 'aria-labelledby': headingId, 'aria-describedby': `${options.id}-hint`
   }));
   appendMapFoundation(svg, options.id);
+  appendSiteLandmarks(svg, siteId);
   // 只留這筆投遞用到的站（狀態頁用）。由呼叫端明確指定，不從 interactive 推論
   // —— 營運端的路線驗證頁同樣是非互動的，但它需要四站都看得到。
   const shownStops = options.onlyDeliveryStops
@@ -456,17 +494,17 @@ export function createRouteSelector(options) {
   const journeyEdges = new Set([...activeEdges, ...journeyParts.map((part) => part.edgeId)]);
   // 路網本身永遠完整畫出來 —— 只畫用到的路段會讓其他道路整條消失，地圖看起來
   // 像壞掉。被隱藏的只有「站點」：狀態頁上，中途經過的站沒有作用。
-  appendStopApproaches(svg, shownStops);
-  appendRouteNetwork(svg, journeyEdges, options.id, true);
+  appendStopApproaches(svg, shownStops, siteId);
+  appendRouteNetwork(svg, journeyEdges, options.id, true, siteId);
   appendJourneyRoute(svg, options.id, journeyParts, options.vehiclePosition);
-  appendStationLabels(svg, shownStops);
+  appendStationLabels(svg, shownStops, siteId);
 
   const stopLayer = svgElement('g', { class: 'stop-layer' });
-  const enabledLocations = DELIVERY_LOCATIONS.filter((location) => !disabled.has(location.code));
+  const enabledLocations = siteLocations.filter((location) => !disabled.has(location.code));
   let rovingIndex = Math.max(0, enabledLocations.findIndex((location) => location.code === options.selectedCode));
   /** @type {SVGGElement[]} */
   const stopGroups = [];
-  DELIVERY_LOCATIONS.forEach((location) => {
+  siteLocations.forEach((location) => {
     if (shownStops && !shownStops.has(location.code)) return;
     const point = stopPoint(location.routeNodeId);
     if (!point) return;
@@ -512,7 +550,7 @@ export function createRouteSelector(options) {
 
   const list = el('fieldset', { className: `location-list${interactive ? '' : ' location-list--legend'}` },
     el('legend', { className: 'sr-only' }, options.label),
-    ...DELIVERY_LOCATIONS.map((location, index) => {
+    ...siteLocations.map((location, index) => {
       const inputId = `${options.id}-${location.code}`;
       const disabledReason = location.code === options.pickupCode ? '與放件地點相同，不可選' : '車端尚未支援這組直達路線，不可選';
       const input = el('input', { type: 'radio', id: inputId, name: options.id, value: location.code, checked: options.selectedCode === location.code, disabled: !interactive || disabled.has(location.code), onchange: () => options.onSelect?.(location.code) });
@@ -534,7 +572,7 @@ export function createRouteSelector(options) {
     content = el('div', { className: 'compact-destination-layout' },
       listPanel,
       el('details', { className: 'route-overview' },
-        el('summary', {}, '查看四站路線'),
+        el('summary', {}, `查看${siteById(siteId)?.name ?? ''}路線`),
         mapPanel
       )
     );
