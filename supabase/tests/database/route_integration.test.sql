@@ -1,5 +1,5 @@
 begin;
-select plan(103);
+select plan(111);
 
 select ok(
   has_schema_privilege('authenticated', 'private', 'USAGE'),
@@ -177,7 +177,7 @@ declare context route_test_context;
 declare graph_checksum text;
 begin
   select * into context from route_test_context;
-  select checksum into graph_checksum from public.route_graph_versions where status = 'active';
+  select checksum into graph_checksum from public.route_graph_versions where status = 'active' and site_code = 'campus';
   perform public.ingest_robot_telemetry_v2(context.vehicle_id, jsonb_build_object(
     'schemaVersion', 2,
     'vehicleId', context.vehicle_id,
@@ -212,7 +212,7 @@ declare context route_test_context;
 declare graph_checksum text;
 begin
   select * into context from route_test_context;
-  select checksum into graph_checksum from public.route_graph_versions where status = 'active';
+  select checksum into graph_checksum from public.route_graph_versions where status = 'active' and site_code = 'campus';
   perform public.ingest_robot_telemetry_v2(context.vehicle_id, jsonb_build_object(
     'schemaVersion', 2,
     'vehicleId', context.vehicle_id,
@@ -262,7 +262,7 @@ declare graph_checksum text;
 declare result jsonb;
 begin
   select * into context from route_test_context;
-  select checksum into graph_checksum from public.route_graph_versions where status = 'active';
+  select checksum into graph_checksum from public.route_graph_versions where status = 'active' and site_code = 'campus';
   result := public.ingest_robot_telemetry_v2(context.vehicle_id, jsonb_build_object(
     'schemaVersion',2,'vehicleId',context.vehicle_id,
     'bootId','20000000-0000-4000-8000-000000000001','sequence',0,
@@ -287,7 +287,7 @@ declare context route_test_context;
 declare graph_checksum text;
 begin
   select * into context from route_test_context;
-  select checksum into graph_checksum from public.route_graph_versions where status = 'active';
+  select checksum into graph_checksum from public.route_graph_versions where status = 'active' and site_code = 'campus';
   perform public.ingest_robot_telemetry_v2(context.vehicle_id, jsonb_build_object(
     'schemaVersion',2,'vehicleId',context.vehicle_id,
     'bootId','20000000-0000-4000-8000-000000000002','sequence',1,
@@ -312,7 +312,7 @@ declare graph_checksum text;
 declare result jsonb;
 begin
   select * into context from route_test_context;
-  select checksum into graph_checksum from public.route_graph_versions where status = 'active';
+  select checksum into graph_checksum from public.route_graph_versions where status = 'active' and site_code = 'campus';
   result := public.ingest_robot_telemetry_v2(context.vehicle_id, jsonb_build_object(
     'schemaVersion',2,'vehicleId',context.vehicle_id,
     'bootId','20000000-0000-4000-8000-000000000001','sequence',3,
@@ -458,7 +458,7 @@ select throws_ok(
 );
 
 with graph as (
-  select id, checksum from public.route_graph_versions where status = 'active'
+  select id, checksum from public.route_graph_versions where status = 'active' and site_code = 'campus'
 ), inserted as (
   insert into public.route_jobs(
     vehicle_id, kind, route_graph_version_id, route_graph_checksum,
@@ -1087,9 +1087,10 @@ select throws_ok(
   'the other untaught pair is refused the same way'
 );
 select is(
-  (select count(*) from public.serviceable_stop_pairs),
+  (select count(*) from public.serviceable_stop_pairs
+   where from_stop_code in ('LIBRARY','HSS2','HSS1','ADMIN')),
   8::bigint,
-  'the eight taught legs are the whole of what is on offer'
+  'the eight taught legs are the whole of what is on offer on campus'
 );
 select is(
   (select count(*) from public.serviceable_stop_pairs
@@ -1099,8 +1100,8 @@ select is(
 );
 select is(
   jsonb_array_length(public.get_serviceable_stop_pairs()),
-  8,
-  'the screen is told the same eight the database enforces'
+  10,
+  'the screen is told the same ten the database enforces (eight campus, two Huachuang)'
 );
 
 
@@ -1136,11 +1137,11 @@ begin
       'quality', 'valid',
       'route', jsonb_build_object(
         'legId', 'A_B',
-        'segmentId', (select graph.graph #>> '{edgeIds,0}' from public.route_graph_versions graph where graph.status = 'active'),
+        'segmentId', (select graph.graph #>> '{edgeIds,0}' from public.route_graph_versions graph where graph.status = 'active' and site_code = 'campus'),
         'progress', 0.42,
         'lateralM', 0.4,
-        'routeGraphVersion', (select version from public.route_graph_versions where status = 'active'),
-        'routeGraphChecksum', (select checksum from public.route_graph_versions where status = 'active')
+        'routeGraphVersion', (select version from public.route_graph_versions where status = 'active' and site_code = 'campus'),
+        'routeGraphChecksum', (select checksum from public.route_graph_versions where status = 'active' and site_code = 'campus')
       )
     )
   ) into result;
@@ -1180,8 +1181,8 @@ select throws_ok(
       'quality', 'valid',
       'route', jsonb_build_object(
         'legId','A_B','segmentId','edge-does-not-exist','progress',0.25,'lateralM',0.4,
-        'routeGraphVersion', (select version from public.route_graph_versions where status='active'),
-        'routeGraphChecksum', (select checksum from public.route_graph_versions where status='active'))
+        'routeGraphVersion', (select version from public.route_graph_versions where status = 'active' and site_code = 'campus'),
+        'routeGraphChecksum', (select checksum from public.route_graph_versions where status = 'active' and site_code = 'campus'))
     )) $$,
   'P0001',
   'ROUTE_SEGMENT_NOT_ALLOWED',
@@ -1360,6 +1361,82 @@ select is(
     where delivery_id = (select reached_cancel from route_test_context) and to_status = 'delivery_failed'),
   'CANCEL_UNANSWERED',
   'the failure records why the cancel was settled by the system'
+);
+
+-- ---------------------------------------------------------------------------
+-- 第二個場地：花創展場。它有自己的圖，和校園之間沒有任何路。
+-- ---------------------------------------------------------------------------
+select is(
+  (select array_agg(site_code order by site_code) from public.route_graph_versions where status = 'active'),
+  array['campus','huachuang']::text[],
+  'each site has its own active route graph'
+);
+select throws_ok(
+  $$ insert into public.route_graph_versions(version, checksum, status, site_code, graph)
+     values ('campus-duplicate', 'sha256:' || repeat('0', 64), 'active', 'campus', '{}'::jsonb) $$,
+  '23505',
+  null,
+  'a site still cannot have two active graphs at once'
+);
+select is(
+  (select array_agg(location.code || ':' || location.name order by location.code)
+   from public.delivery_locations location
+   join public.route_graph_versions graph on graph.id = location.route_graph_version_id
+   where graph.version = 'huachuang-two-stop-route-v1'),
+  array['MAIN_GATE:大門','SIDE_GATE:側門']::text[],
+  'Huachuang has exactly the main gate and the side gate'
+);
+select is(
+  (select array_agg(public.get_serviceable_stop_pairs() -> idx ->> 'siteCode' order by idx)
+   from generate_series(0, jsonb_array_length(public.get_serviceable_stop_pairs()) - 1) idx
+   where public.get_serviceable_stop_pairs() -> idx ->> 'fromStopCode' in ('MAIN_GATE','SIDE_GATE')),
+  array['huachuang','huachuang']::text[],
+  'the screen is told which site each Huachuang pair belongs to'
+);
+
+insert into auth.users(
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  '00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-000000000015', 'authenticated', 'authenticated',
+  'huachuang-sender@example.com', '', now(), '{}'::jsonb, '{"full_name":"Huachuang Sender"}'::jsonb, now(), now()
+);
+update public.profiles set auth_assurance = 'google_hd' where id = '00000000-0000-4000-8000-000000000015';
+do $$ begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000015","role":"authenticated"}', true);
+end $$;
+
+select throws_ok(
+  $$ select public.create_and_confirm_delivery(
+    'LIBRARY', 'SIDE_GATE', '跨場地收件人', '+886912345678', 'x@example.com', true,
+    'document', 'cross site', 'cross-site-1'
+  ) $$,
+  'P0001',
+  'DELIVERY_VALIDATION_FAILED',
+  'a campus pickup cannot be sent to a Huachuang stop'
+);
+select throws_ok(
+  $$ select public.create_and_confirm_delivery(
+    'MAIN_GATE', 'HSS2', '跨場地收件人', '+886912345678', 'x@example.com', true,
+    'document', 'cross site', 'cross-site-2'
+  ) $$,
+  'P0001',
+  'DELIVERY_VALIDATION_FAILED',
+  'a Huachuang pickup cannot be sent to a campus stop'
+);
+select lives_ok(
+  $$ select public.create_and_confirm_delivery(
+    'MAIN_GATE', 'SIDE_GATE', '花創收件人', '+886912345678', 'x@example.com', true,
+    'document', 'main to side', 'huachuang-1'
+  ) $$,
+  'a Huachuang delivery from the main gate to the side gate can be booked'
+);
+select is(
+  (select graph.version from public.deliveries delivery
+   join public.route_graph_versions graph on graph.id = delivery.route_graph_version_id
+   where delivery.sender_id = '00000000-0000-4000-8000-000000000015'),
+  'huachuang-two-stop-route-v1',
+  'the Huachuang delivery is bound to the Huachuang graph, not the campus one'
 );
 
 select * from finish();
