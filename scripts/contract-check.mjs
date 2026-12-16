@@ -52,6 +52,33 @@ if (manifest.routeGraphVersion !== routeGraph.version || manifest.routeGraphChec
   throw new Error('contracts/physical-route-manifest.v1.json: route version/checksum mismatch');
 }
 
+// 第二個場地：花創展場。兩站、一條邊，與校園圖之間不得共用任何代碼。
+const huachuangGraph = JSON.parse(await readFile('contracts/route-graph.huachuang-v1.json', 'utf8'));
+const huachuangChecksum = huachuangGraph.checksum;
+delete huachuangGraph.checksum;
+const huachuangActual = `sha256:${createHash('sha256').update(JSON.stringify(huachuangGraph)).digest('hex')}`;
+if (huachuangActual !== huachuangChecksum) {
+  throw new Error(`contracts/route-graph.huachuang-v1.json: checksum mismatch; expected ${huachuangChecksum}, got ${huachuangActual}`);
+}
+const huachuangStops = huachuangGraph.locations.map((location) => location.code);
+if (JSON.stringify(huachuangStops) !== JSON.stringify(['MAIN_GATE', 'SIDE_GATE'])) {
+  throw new Error('contracts/route-graph.huachuang-v1.json: Huachuang must have exactly MAIN_GATE and SIDE_GATE');
+}
+for (const [label, campusIds, siteIds] of [
+  ['stop code', stopCodes, huachuangStops],
+  ['node id', routeGraph.nodes.map((node) => node.id), huachuangGraph.nodes.map((node) => node.id)],
+  ['edge id', [...edgeIds], huachuangGraph.edges.map((edge) => edge.id)]
+]) {
+  const shared = siteIds.filter((id) => campusIds.includes(id));
+  if (shared.length) throw new Error(`route graphs share ${label}s across sites: ${shared.join(', ')}`);
+}
+const huachuangManifest = JSON.parse(await readFile('contracts/physical-route-manifest.huachuang.v1.json', 'utf8'));
+if (huachuangManifest.routeGraphVersion !== huachuangGraph.version || huachuangManifest.routeGraphChecksum !== huachuangChecksum) {
+  throw new Error('contracts/physical-route-manifest.huachuang.v1.json: route version/checksum mismatch');
+}
+const versionsAccepted = JSON.stringify(commandSchema).includes(huachuangGraph.version) && JSON.stringify(telemetrySchema).includes(huachuangGraph.version);
+if (!versionsAccepted) throw new Error('robot contract schemas must accept the Huachuang route graph version');
+
 const supabaseConfig = await readFile('supabase/config.toml', 'utf8');
 if (!/\[functions\.robot-api\][\s\S]*?verify_jwt\s*=\s*false/.test(supabaseConfig)) {
   throw new Error('supabase/config.toml: robot-api must disable platform JWT before per-client authentication can run');
