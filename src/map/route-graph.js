@@ -24,7 +24,14 @@ export const SITES = Object.freeze(SITE_GRAPHS.map((site) => Object.freeze({
 export const ROUTE_GRAPH_VERSION = routeGraph.version;
 export const ROUTE_GRAPH_CHECKSUM = routeGraph.checksum;
 
-const ALL_NODES = Object.freeze(SITE_GRAPHS.flatMap((site) => site.graph.nodes.map((node) => Object.freeze({ ...node, siteId: site.id }))));
+// Reflect only the exhibition schematic. Distances, progress and the pinned graph stay unchanged.
+function displayX(site, x) {
+  return site.id === 'huachuang' ? site.graph.viewBox[2] - x : x;
+}
+
+const ALL_NODES = Object.freeze(SITE_GRAPHS.flatMap((site) => site.graph.nodes.map((node) => Object.freeze({
+  ...node, x: displayX(site, node.x), siteId: site.id
+}))));
 /** Nodes of the default (campus) site. */
 export const ROUTE_NODES = Object.freeze(ALL_NODES.filter((node) => node.siteId === DEFAULT_SITE_ID));
 
@@ -62,7 +69,7 @@ function edge(id, fromNodeId, toNodeId, points = []) {
 }
 
 const ALL_EDGES = Object.freeze(SITE_GRAPHS.flatMap((site) => site.graph.edges.map((item) => Object.freeze({
-  ...edge(item.id, item.fromNodeId, item.toNodeId, item.points),
+  ...edge(item.id, item.fromNodeId, item.toNodeId, item.points?.map(([x, y]) => [displayX(site, x), y])),
   siteId: site.id
 }))));
 /** Edges of the default (campus) site. */

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectLeftRoute } from './huachuang-route.js';
 
 test.describe('protected production-shaped staging', () => {
   test.skip(!process.env.E2E_BASE_URL, 'E2E_BASE_URL is required for hosted staging checks');
@@ -17,5 +18,10 @@ test.describe('protected production-shaped staging', () => {
     await expect(page.getByRole('button', { name: '使用 Google 帳號登入' })).toBeEnabled();
     await expect(page.getByText('整合測試環境使用獨立資料庫與受信任控制服務').first()).toBeVisible();
     await expect(page.getByRole('button', { name: '進入展示流程' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: /花創展場/ }).click();
+    await expectLeftRoute(page, '大門');
+    await page.getByRole('button', { name: '反向' }).click();
+    await expectLeftRoute(page, '側門');
   });
 });
