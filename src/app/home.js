@@ -1,5 +1,6 @@
 import { el } from './dom.js';
 import { wordmark } from './wordmark.js';
+import { walkthrough } from './walkthrough.js';
 import { icon } from './icon.js';
 import { errorBanner, sitePicker } from './components.js';
 import { SITES, locationsForSite } from '../map/route-graph.js';
@@ -112,6 +113,7 @@ function routeShowcase(options) {
 /** @param {HomeOptions} options */
 export function homeScreen(options) {
   const modeCopy = options.homeModeCopy;
+  const film = walkthrough();
   return el('main', { id: 'main-content', className: 'home-main' },
     el('section', { className: 'home-hero', 'aria-labelledby': 'home-title' },
       el('div', { className: 'hero-copy' },
@@ -120,8 +122,11 @@ export function homeScreen(options) {
           el('span', { className: 'hero-title-en' }, wordmark(true))
         ),
         el('p', { className: 'lead' }, '選擇場地與站點，讓自走車幫你送件。', el('br'), '沿途追蹤進度，到站憑碼取件。'),
-        options.resume ? el('button', { className: 'button button--signal hero-cta', type: 'button', onclick: options.resume }, '繼續投遞', icon('arrow'))
-          : options.heroAction ?? el('a', { className: 'button button--signal hero-cta', href: '#home-access' }, modeCopy.cta, icon('arrow'))
+        el('div', { className: 'hero-actions' },
+          options.resume ? el('button', { className: 'button button--signal hero-cta', type: 'button', onclick: options.resume }, '繼續投遞', icon('arrow'))
+            : options.heroAction ?? el('a', { className: 'button button--signal hero-cta', href: '#home-access' }, modeCopy.cta, icon('arrow')),
+          film.trigger
+        )
       ),
       routeShowcase(options),
       el('div', { className: 'hero-guide' },
@@ -154,6 +159,7 @@ export function homeScreen(options) {
           el('div', {}, el('strong', {}, '學生專題，非官方服務'), el('p', {}, modeCopy.intro))
         )
       )
-    )
+    ),
+    film.section
   );
 }
