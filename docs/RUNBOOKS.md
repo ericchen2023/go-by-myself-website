@@ -1,51 +1,66 @@
-# Operational runbooks (pre-pilot draft)
+[GoByMyself](../README.md)　/　[文件中心](README.md)　/　異常處理
 
-這些 runbook 是 operator console 與 alert owner 的輸入，不是一般 sender 可執行的 emergency controls。正式 pilot 前需填入人名、電話、SLA、現場位置與 robot-specific procedures。
+# 異常處理手冊
 
-車端環境盤點、staging identity 與第一段空載驗證的完整接手順序見[車端電腦 AI 技術交接](VEHICLE_PC_AI_HANDOFF.md)。
+**試行前草案，供操作員、車端與安全負責人使用。** 實車功能尚未啟用。正式試行前，須在非公開值班文件補上具名負責人、電話、應變時限、現場位置和各車型的操作程序。
 
-## Robot offline / telemetry stale
+> [!WARNING]
+> 網站上的「要求安全停止」只送出取消命令，無法取代實體急停。涉及車輛、艙門或物品的狀態不明時，不要指示一般使用者靠近尋車或強行操作。
 
-1. 凍結 last-known-good；禁止 extrapolation 與假 marker。
-2. 保留 delivery lifecycle，建立 connectivity fault 與 correlation ID。
-3. 暫停會產生新的 physical action 的 UI；不得顯示 cancel/open success。
-4. Robot owner 查 gateway readiness、network、boot ID/sequence 與 local controller state。
-5. Custody 已存在時由 operator 選 safe stop/return/approved destination。
+## 依現象查找
 
-## Supervised route validation
+| 現象 | 第一個動作 | 後續處理 |
+| --- | --- | --- |
+| 車輛離線、位置停止更新 | 保留最後可信位置 | [連線與位置](#連線與位置) |
+| 車輛偏離路線 | 隱藏未驗證位置，通知現場負責人 | [偏離路線](#偏離路線) |
+| 開艙結果不明、艙門開啟過久 | 暫停移動，查詢原命令 | [艙門與回覆](#艙門與回覆) |
+| 收件人未到、取件碼失效 | 保護取件資訊，交由操作員核身 | [收件與憑證](#收件與憑證) |
+| 無法確認物品去向 | 保留最後可信交接證據 | [保管責任](#保管責任) |
+| 空載驗證中斷 | 核對車輛、路段與停止結果 | [空載驗證](#空載驗證) |
 
-1. 只在 A–D 對四站 mapping、route graph version/checksum、八個 physical leg 都已簽核時啟用 capability。
-2. 執行前確認現場 operator、robot owner、實體 e-stop、空載與受控路線均就位。
-3. Operator workspace 一次只建立一個 validation route job；公開 sender 頁不顯示 raw x/y、A–D 或 SLAM diagnostics。
-4. 長時間 DISPATCH 期間 Gateway 必須繼續 polling；「要求安全停止」送出無 vehicle-state precondition 的 idempotent CANCEL。
-5. `accepted` 只表示 agent 接受工作；只有最後一個 leg 的 `completed` 才結束 validation，且不得建立 recipient credential、notification 或 completed delivery。
-6. checksum、segment、boot epoch、identity 任一不符，立即 NO-GO；保留 raw audit，禁止覆寫 current projection。
+## 連線與位置
 
-## Off-route
+1. 保留最後可信位置，停止推算或播放後續移動。保留原投遞進度，另建連線事件及關聯識別碼。
+2. 暫停會產生新實體動作的操作。直到收到可信回報，畫面不可顯示已取消或已開艙。
+3. 車端負責人依序檢查 Gateway 就緒狀態、網路、開機識別、序號與本機控制器。
+4. 若車上已有物品，由操作員依已核准程序決定安全停止、返回或前往指定地點。恢復連線後重新核對服務端快照。
 
-1. 立即停止公開 raw pose，只顯示安全訊息。
-2. 建立 critical fault，保留 incident telemetry window。
-3. 通知現場 safety owner；一般使用者不得自行靠近尋車。
-4. 依 robot-specific procedure safe stop；Web cancel 不等於 emergency stop。
-5. 完成 map calibration/root-cause review 後才 re-enable route。
+## 偏離路線
 
-## Compartment ACK unknown / door open too long
+1. 隱藏未驗證位置，公開頁只顯示安全提示。建立重大故障紀錄，在受保護環境保留事件前後的遙測。
+2. 通知現場安全負責人，依車型程序安全停止。一般使用者應留在安全區域。
+3. 找出原因、完成地圖校正並複核路段對照後，才可重新開放該路線。
 
-1. `accepted` 不得投影為 open；UI 顯示「尚未確認，勿強行操作」。
-2. 以相同 `commandId/idempotencyKey` 查詢 prior/current result，不建立第二個 physical command。
-3. Sensor conflict 時禁止移動，operator 查 door/lock/item evidence。
-4. Manual override 必須記錄 actor、reason、evidence 與 custody consequence。
+## 艙門與回覆
 
-## Recipient absent / credential expired
+1. 命令回傳 `accepted` 只代表收到要求。畫面應告知「尚未確認，勿強行操作」。
+2. 用相同的 `commandId` 與 `idempotencyKey` 查詢既有結果，不重發第二個實體命令。
+3. 艙門、鎖或物品感測證據衝突時禁止移動，由操作員逐項核對。
+4. 若依程序人工介入，記錄執行人、原因、依據及介入後的保管責任。
 
-1. Credential 失效或鎖定後，不揭露 publicRef/code 哪一項正確。
-2. 禁止 sender 在 `awaiting_recipient` 直接取消。
-3. Operator 驗證身份後可 rearm，或依核准政策 return/safe custody。
-4. Raw code/QR 不得出現在 ticket、analytics、log 或 screen recording。
+## 收件與憑證
 
-## Unresolved custody
+1. 憑證失效或鎖定後，使用通用訊息。不可透露公開編號或取件碼哪一項正確。
+2. 在 `awaiting_recipient` 階段禁止寄件人直接取消。操作員確認身分後，依核准政策重新核發憑證、安排返程或安全保管。
+3. 工單、分析工具、日誌與錄影都不得留存原始取件碼或 QR 圖像。
 
-1. 永遠不要把 arrival、door open 或 item sensor 單一訊號當完成。
-2. 記錄物品最後可信位置、door state、vehicle、actor、時間與 evidence。
-3. Delivery 保持 non-terminal 或進 `delivery_failed`，不可無理由 `completed/cancelled`。
-4. 指定人員完成交還/保管，才寫入 `custody_resolution` 與 terminal history。
+## 保管責任
+
+抵達、開門或單一物品感測訊號都不足以證明交接完成。
+
+1. 記錄最後可信的物品位置、艙門狀態、車輛、處理者、時間及依據。
+2. 依實際狀況維持處理中或進入 `delivery_failed`。不得為了結案直接標為 `completed` 或 `cancelled`。
+3. 由指定人員完成交還或接管，才寫入 `custody_resolution` 與最終歷程。
+
+## 空載驗證
+
+執行前先核對[車端交接](VEHICLE_PC_AI_HANDOFF.md)與[實車啟用條件](ROBOT_INTEGRATION_V2.md#實車啟用條件)。
+
+- **開始前**　校園 A–D 對照、路線版本、校驗值及八個有方向的實體路段都已簽核。現場操作員、車端負責人、實體急停、受控區域與空載車輛均到位。
+- **進行中**　操作員一次只建立一筆驗證工作。Gateway 在 `DISPATCH` 期間持續輪詢，接受無車況前置條件且可去重的 `CANCEL`。公開頁不得顯示 A–D、SLAM 診斷或原始座標。
+- **異常時**　校驗值、路段、開機識別或車輛身分任一不符，立即停止驗證。保留稽核紀錄，不覆寫目前位置。
+- **結束時**　最後一段回報 `completed` 才能結束整趟驗證。過程不建立收件憑證、通知或完成的投遞。
+
+---
+
+[安全與通報](../SECURITY.md)　·　[版本回復](DEPLOYMENT.md#版本回復)　·　[驗證進度](IMPLEMENTATION_STATUS.md)

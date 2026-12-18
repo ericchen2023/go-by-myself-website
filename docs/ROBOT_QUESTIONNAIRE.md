@@ -1,38 +1,73 @@
-# Robot integration questionnaire
+[GoByMyself](../README.md)　/　[文件中心](README.md)　/　現場盤點
 
-未完整回答、文件化並由 robot/safety owner 簽核前，只能使用 `SimulatorHardware`。
+# 車端整合盤點表
 
-請在車端 private evidence 文件逐題填寫 `CONFIRMED | UNKNOWN | NOT AVAILABLE`、證據來源、確認人與日期；不要把 token、private key、校園精準座標或內網資訊提交到這個 public repository。接手順序與輸出格式見[車端電腦 AI 技術交接](VEHICLE_PC_AI_HANDOFF.md)。
+請把這份表複製到**非公開的交接文件**。逐題附上依據、確認人及日期，由車端與安全負責人簽核。簽核前只使用模擬器及核准的唯讀預檢，實車能力保持關閉。
 
-1. Controller platform 與 onboard compute？
-2. OS 與 CPU architecture？
-3. ROS、ROS2 或 none；distribution/version？
-4. Localization source？
-5. Physical coordinate system、origin、unit、orientation？
-6. GPS availability 與室內可用性？
-7. ROS map/odom/base frames？
-8. Pose frequency、accuracy、jitter？
-9. 現有 route representation？
-10. Command transport/API？
-11. Campus Wi-Fi/4G/5G、NAT、防火牆條件？
-12. Vehicle identifier 與 credential provisioning owner？
-13. Battery data 與 low-battery behavior？
-14. Emergency stop owner、trigger、復原程序？
-15. Compartment open/close API？
-16. Door、lock、item-present sensors？
-17. Obstacle/fault states？
-18. Heartbeat frequency？
-19. Accepted/completed ACK semantics？
-20. Authentication、TLS、certificate rotation？
-21. Disconnect 時車端行為？
-22. 允許的 maximum command latency？
-23. Telemetry buffer/replay？
-24. Reboot 後 boot ID/sequence 行為？
-25. Return-to-base 與 safe-stop？
-26. 取消運送時 safety decision owner？
-27. 現有 API/topic/message 文件？
-28. QR scanner/display 是否存在，誰掃誰？
-29. UI 可辨識的 vehicle name/顏色/標記？
-30. Physical test 與 incident contact owner？
+## 填寫方式
 
-另需提供：route calibration samples、normal/edge-case telemetry fixtures、door/sensor evidence semantics、credential provisioning/rotation runbook、supervised drill signoff。
+| 狀態 | 判定方式 |
+| --- | --- |
+| `CONFIRMED` | 已取得原始文件、實測或負責人確認，可追溯到版本 |
+| `UNKNOWN` | 資訊尚未確認，要列出下一個查證動作 |
+| `NOT AVAILABLE` | 已確認沒有該能力，需記錄限制及影響 |
+
+每題保留相同編號。以下為可複製的紀錄欄位。
+
+| 題號 | 狀態 | 結論與限制 | 證據位置 | 確認人與日期 | 後續動作 |
+| --- | --- | --- | --- | --- | --- |
+| 01 | `UNKNOWN` | 待盤點 | — | — | 向車端負責人確認 |
+
+## 01–10　平台、定位與路線
+
+| 編號 | 現場要確認的問題 |
+| --- | --- |
+| 01 | 車輛控制器與車載運算平台的型號為何？ |
+| 02 | 作業系統版本與 CPU 架構為何？ |
+| 03 | 使用 ROS 1、ROS 2 或其他系統？發行版與版本為何？ |
+| 04 | 車輛的定位資料來自哪些設備或服務？ |
+| 05 | 實體座標系的原點、單位、軸向與旋轉方向如何定義？ |
+| 06 | 是否提供 GPS？室內及遮蔽環境的可用性如何？ |
+| 07 | ROS 的 map、odom、base 座標系如何命名及轉換？ |
+| 08 | 位置回報頻率、精度和抖動範圍為何？ |
+| 09 | 現有路線如何表示、儲存及識別方向？ |
+| 10 | 命令透過哪一種通訊協定或 API 傳送？ |
+
+## 11–20　連線、硬體與權限
+
+| 編號 | 現場要確認的問題 |
+| --- | --- |
+| 11 | 校園 Wi-Fi、4G、5G 的連線條件如何？NAT 及防火牆有何限制？ |
+| 12 | 如何辨識車輛？誰負責核發單車憑證？ |
+| 13 | 可取得哪些電池資料？低電量時車輛如何處理？ |
+| 14 | 誰持有實體急停裝置？如何觸發及復原？ |
+| 15 | 置物艙提供哪些開啟、關閉和查詢介面？ |
+| 16 | 艙門、門鎖、物品在位感測器各自提供哪些證據？ |
+| 17 | 遇到障礙物或故障時有哪些狀態與回報？ |
+| 18 | 心跳訊息的頻率和逾時條件為何？ |
+| 19 | 接受命令與完成動作的回覆如何區分？ |
+| 20 | 如何驗證身分、設定 TLS 與輪替憑證？ |
+
+## 21–30　復原、交接與現場責任
+
+| 編號 | 現場要確認的問題 |
+| --- | --- |
+| 21 | 網路中斷時車端如何處理進行中的工作？ |
+| 22 | 每一類命令可接受的最大延遲為何？ |
+| 23 | 遙測資料如何暫存、補送與去重？ |
+| 24 | 重新開機後，開機識別碼與序號如何變化？ |
+| 25 | 返回基地及安全停止的條件與程序為何？ |
+| 26 | 取消運送時由誰決定安全處置和物品去向？ |
+| 27 | API、ROS topic 和訊息格式文件放在哪裡？適用哪一版？ |
+| 28 | 是否有 QR 掃描器或螢幕？由哪一方顯示及掃描？ |
+| 29 | 網站可顯示哪些可辨識的車名、顏色及標記？ |
+| 30 | 誰負責實車測試、現場指揮與事故通報？ |
+
+## 交付前確認
+
+- [ ] 附上路線校正樣本、正常與異常遙測資料，以及艙門和感測證據的判讀方式。
+- [ ] 附上憑證核發、輪替程序與監督演練簽核紀錄。
+- [ ] 列出阻擋測試的未知項目和負責人，核對[實車啟用條件](ROBOT_INTEGRATION_V2.md#實車啟用條件)。
+- [ ] 公開版本已移除權杖、私鑰、精準座標、內網資訊和個人聯絡資料。
+
+[車端交接](VEHICLE_PC_AI_HANDOFF.md)　·　[安全與通報](../SECURITY.md)

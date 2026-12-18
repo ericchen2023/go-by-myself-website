@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 96" role="img" aria-labelledby="title">
+  <title id="title">GoByMyself 配色，從左至右為深松綠、松綠、路線綠、淺綠、訊號黃綠、珊瑚橘、霧白與工作面白。</title>
+  <g font-family="monospace" font-size="18" font-weight="bold" text-anchor="middle">
+    <rect x="0" width="120" height="96" fill="#04392d"/>
+    <text x="60" y="55" fill="#fff">#04392d</text>
+    <rect x="120" width="120" height="96" fill="#07513e"/>
+    <text x="180" y="55" fill="#fff">#07513e</text>
+    <rect x="240" width="120" height="96" fill="#147859"/>
+    <text x="300" y="55" fill="#fff">#147859</text>
+    <rect x="360" width="120" height="96" fill="#b9d7c6"/>
+    <text x="420" y="55" fill="#071f18">#b9d7c6</text>
+    <rect x="480" width="120" height="96" fill="#e3f054"/>
+    <text x="540" y="55" fill="#071f18">#e3f054</text>
+    <rect x="600" width="120" height="96" fill="#ff6b4a"/>
+    <text x="660" y="55" fill="#071f18">#ff6b4a</text>
+    <rect x="720" width="120" height="96" fill="#f4f6f1"/>
+    <text x="780" y="55" fill="#071f18">#f4f6f1</text>
+    <rect x="840" width="120" height="96" fill="#fbfcf8"/>
+    <text x="900" y="55" fill="#071f18">#fbfcf8</text>
+  </g>
+</svg>

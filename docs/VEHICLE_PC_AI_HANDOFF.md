@@ -1,83 +1,69 @@
-# 車端電腦 AI 技術交接
+[GoByMyself](../README.md)　/　[文件中心](README.md)　/　車端交接
 
-更新日期：2026-09-02
+# 車端電腦與 AI 技術交接
 
-適用對象：可直接接觸自走車、Jetson／工控機、Aurora S 或 ROS1 環境的下一位工程師或 AI agent。
+適用於接手 Jetson、工控機、Aurora S 或 ROS 1 的工程師與 AI 助理。請從受保護的 [main](https://github.com/ericchen2023/go-by-myself-website/tree/main) 接手。版本紀錄見[驗證進度](IMPLEMENTATION_STATUS.md)與[契約 v2 整合歷程](https://github.com/ericchen2023/go-by-myself-website/pull/1)。
 
-Repository：<https://github.com/ericchen2023/go-by-myself-website>
+> [!WARNING]
+> **目前僅開放唯讀預檢與受控模擬。** 第一次連線使用 `connection_check.py`。`agent.py` 會讀取命令和回傳事件。未通過第 8 節全部條件前，保持 `capabilityEnabled` 與 `route_validation_enabled` 關閉。
 
-穩定交接分支：`main`（protected branch；只接收通過 required checks 的 PR）
-
-Robot contract v2 整合歷程：<https://github.com/ericchen2023/go-by-myself-website/pull/1>
-
-> **Hosted staging 已可接車端read-only preflight與dry-run，但還不能讓真車移動。** 網站端contract v2、hosted database、Edge robot API、Vercel staging、scoped GBM-01 identity、Node simulator、Python read-only connection check與dry-run harness已完成；Aurora／ROS硬體adapter、A–D實體站點mapping、client TLS與現場安全程序仍須在車端電腦完成。未通過本文的Physical GO gate前，不得把`capabilityEnabled`或`route_validation_enabled`打開。
+| 目前的任務 | 依序閱讀 |
+| --- | --- |
+| 第一次接手 | [安全邊界](#2-不可跨越的安全邊界) → [建立基線](#3-建立車端測試基線) → [唯讀盤點](#4-車端唯讀盤點) |
+| 確認測試站連線 | [身分設定](#5-連線測試環境) → [唯讀預檢](#53-唯讀連線預檢) → [模擬命令](#54-模擬命令與回報) |
+| 準備實車評估 | [硬體介面](#6-aurora-與-ros-硬體介面) → [校園站點對照](#7-核准校園站點對照) → [空載驗證](#8-有人監督的空載驗證) |
+| 查契約或交接 | [通訊契約](#9-車端通訊契約-v2) · [檔案索引](#10-關鍵檔案) · [交付清單](#11-下一位-ai-的交付清單) · [AI 起始提示](#12-可直接交給另一台電腦-ai-的起始提示) |
 
 ## 1. 接手時先掌握的結論
 
-| 項目 | 現況 | 下一個 owner |
-|---|---|---|
-| Web、四站動態 SVG、公開 safe projection | 已實作並完成 desktop／390px rendered review；公開圖只保留四站單一路廊，行駛中依 `segmentId + progress` 動態追蹤 | 網站 repo |
-| Robot contract v2、fixtures、版本與 checksum gate | 已實作並測試 | 網站 repo 是 source of truth |
-| Route job／leg、reservation、ACK 與 telemetry ingest | 30個hosted migrations（與repository一致）／93個hosted pgTAP（第28–30筆之前）；repository為131個pgTAP；v5 route、auth定向檢查與v2 telemetry smoke已通過 | 網站／Supabase staging owner |
-| Edge robot API | Hosted ACTIVE；wrong token 401、correct scope 200、wrong vehicle 403、bad schema 422 已實測 | 網站／Supabase staging owner |
-| Node gateway simulator | 可送 v2 telemetry、可並行 CANCEL | 網站 repo |
-| Jetson Python agent | 已有read-only connection check、outbound command poller、durable ledger、dry-run adapter | 車端repo／車端電腦 |
-| 真實 telemetry、SLAM map switch、taught-route replay | **尚未實作** | 車端 repo／robot team |
-| Robot TLS | HTTPS 會使用作業系統 CA 驗證 server；client certificate／mTLS 尚未接入 agent | 車端 repo＋staging owner |
-| A／B／C／D 對四個公開站點 | **未核准，全部為 null** | robot team＋校方／專題 owner |
-| 真車移動、e-stop、disconnect、incident procedure | **未驗證** | 現場 safety owner |
-| 置物艙、門鎖、item sensor、custody | **不存在或未接入** | 後續 physical-delivery phase |
+第一輪只做環境盤點、契約測試和身分預檢。實車測試另需核准，第一階段限單車、單段、空載、受控區域，現場人員持有實體急停裝置。驗證路線不建立收件人、通知或已完成投遞。
 
-本次網站端repository基線已通過126 Vitest、26 Playwright/axe（另3個依環境或project刻意skip）、10 Python unittest、5 Deno runtime tests與131個GitHub pgTAP；hosted staging目前為30個migrations，hosted pgTAP最近一次完整執行為93項（在第28–30筆之前）。Public Google OAuth另以定向SQL驗證Google identity、verified email與grant邊界。Hosted HTTP另驗證robot identity/scope、telemetry、schema、pickup CORS與sender JWT gate。網站登入已改為任何verified Google帳號，Google client、External發布、Supabase provider、migration與staging flag已由網站端完成；live登入E2E仍由網站端處理，與車端連線無關。這些證據證明hosted control plane與dry-run contract，不證明Realtime完整流程或真車安全。
+| 項目 | 現況 | 負責單位 |
+| --- | --- | --- |
+| 網站與公開地圖 | 校園四站及花創兩站，依 `segmentId + progress` 呈現位置 | 網站團隊 |
+| 通訊契約 v2 | 命令、事件、遙測、測試資料、版本及校驗值檢查已建立 | 網站專案維護規格 |
+| 測試站 | 已部署路線工作、預約、命令回覆、遙測與三個 Edge Functions | 網站與 Supabase 負責人 |
+| 模擬工具 | Node 可回報 v2 遙測並接收取消。Python 支援唯讀預檢、背景輪詢、持久化紀錄與 dry-run | 網站及車端團隊 |
+| 實車硬體 | 缺少實際遙測、SLAM 地圖切換與示教路線重播 | 車端團隊 |
+| TLS | 已有 HTTPS 伺服器驗證，尚缺用戶端憑證、雙向 TLS 及輪替 | 車端及測試站負責人 |
+| 路段對照 | 校園 A–D 及花創兩站均未核准，實體對照值為 `null` | 車端、場地與專題負責人 |
+| 現場安全 | 需驗證移動、實體急停、斷線及事故處置 | 現場安全負責人 |
+| 物品交接 | 置物艙、門鎖、感測及保管程序尚未接入 | 實車投遞階段另行驗收 |
 
-真車第一階段只做 **supervised route validation**：單車、單段、空載、受控區域、現場人員持有實體 e-stop。這個流程不建立收件人、不發通知，也不會產生 `completed` delivery。
+### 1.1 網站端已完成的工作
 
-### 1.1 這台網站端電腦已完成什麼
+- `main` 與 `staging` 都要求 PR 及四項必要檢查，禁止強制推送和刪除。請依[測試指南](TESTING.md)重現驗證。
+- Supabase 測試專案已部署 `delivery-intent`、`pickup`、`robot-api`。身分、車輛範圍、遙測及格式錯誤的 HTTP 實測見[連線測試紀錄](IMPLEMENTATION_STATUS.md#先前的連線測試紀錄)。
+- 網站端保存車輛獨立位置，命令使用車端認得的實際路段 ID。`GBM-01` 為測試車，`routeValidationEnabled=false`。
+- Vercel 測試站保留存取保護。車端只以單車權杖連到 Supabase 控制服務，不得取得 Vercel 自動化密鑰、Google 密鑰或 Supabase 特權金鑰。
+- Google 登入、Auth SMTP、投遞通知與 Realtime 瀏覽器驗收由網站團隊負責。車端接手時沿用既有契約，優先補足硬體證據與介面。
 
-交給車端前，網站端已完成下列工作；車端不需要重建或重做：
+### 1.2 介面與場地變更紀錄
 
-- GitHub `main`與`staging`均為protected branch，要求PR與strict `quality`、`browser`、`database`、`edge-contract` checks，禁止force-push與刪除。
-- Supabase staging `go-by-myself-staging`已套用30個immutable migrations（2026-11-06補上第29、30筆），hosted pgTAP最近一次完整執行為93項（在第28–30筆之前）；repository同為30個migrations／131個pgTAP（RLS 28＋route integration 103）。Hosted使用v5四站graph，physical legs仍為0個approved。
-- 網站已限制只能選擇車端已示教的站點配對，且能在尚未綁定delivery時保存車輛目前位置。第28筆migration讓command使用車端實際示教的leg ID，已於2026-11-06套用到hosted staging；這不代表可以啟用真車能力。
-- `delivery-intent`、`pickup`、`robot-api`三個Edge Functions均為version 2 ACTIVE，robot API已完成錯token、正確scope、跨車scope、v2 telemetry與錯schema的hosted正反測試。
-- `GBM-01` synthetic vehicle與UUID已建立，但`route_validation_enabled=false`；這是刻意的安全鎖，不是漏設定。
-- Vercel demo與production-shaped staging已分離；公開sender map只收`segmentId + progress`，不收raw SLAM座標。
-- Vercel staging保留Deployment Protection；網站CI使用獨立Automation Bypass secret。該secret不屬於robot contract，車端不得要求、保存或傳送它；車端只連下方Supabase control plane並使用per-vehicle scoped robot token。
-- Node simulator與Python contract harness已實作；新增`connection_check.py`讓車端在不讀command、不呼叫hardware的情況下先確認Supabase scoped identity。
-- 網站登入已改為public Google OAuth；Google client、External發布、Supabase provider、auth migration與staging branch flag均已由網站端owner完成，live登入E2E仍由網站端負責。車端不需要也不得取得Google client secret；既有Auth SMTP與投遞通知provider也都不屬於robot設定。
+| 日期 | 對車端的影響 |
+| --- | --- |
+| 2026-09-02 | 校園地圖改為固定走廊與兩條人社站顯示支線。支線只影響畫面，不改變 v5 契約、校驗值、車輛 UUID 或 Edge 端點 |
+| 2026-12-18 | 公開展示與連線站均使用新版介面。新增的[花創場地](../contracts/route-graph.huachuang-v1.json)有獨立路線圖和[實體對照表](../contracts/physical-route-manifest.huachuang.v1.json)，大門與側門可選，示教日期仍空白 |
 
-車端接手後應只補足車輛所在電腦才能取得的facts與adapter，不應重新設計contract、另建一套route graph或繞過physical capability gate。
+本文第 7 至 9 節的 A–D、八個方向及固定版本只適用於**校園四站**。車端不用回傳站名、CSS 座標或動畫資料。`invalid` 與 `off_route` 不更新公開位置，`stale` 保留最後可信位置。
 
-### 1.2 2026-09-02 UI 更新對車端交接的影響
-
-這次只改公開網站的資訊層級、SVG 呈現與動畫生命週期，沒有修改 Supabase migration、Edge endpoint、robot schema、vehicle UUID、route version 或 checksum。車端仍以本文第 9 節的 contract v2 為準：
-
-- `routeGraphVersion` 仍是 `ndhu-four-stop-route-v5`，checksum 仍是 `sha256:903ad46062842c61458665472452f6f56bdeddd32c1f8bc6948214a5081ffd9e`。
-- 公開地圖只畫四個站點、完整走廊與兩條人社站 presentation-only 短支線；本次 leg 另外疊色。短支線不屬於 robot contract，也不改動 route version/checksum；車端不需要傳 CSS 座標、站名、支線座標或動畫資料。
-- 車輛仍只回傳可信的 `segmentId + progress`；網站用 SVG path geometry 算位置與轉向。`invalid`／`off_route` 不更新 marker，`stale` 保留最後可信位置。
-- `vehicleState=preparing|localizing` 會顯示換段準備，`moving` 才啟用一般動態；`at_stop`、terminal delivery 都不會靠動畫自行推進狀態。
-- terminal 畫面會釋放前端動畫狀態。這只是瀏覽器資源整理，不是 command ACK、route completion 或 custody evidence。
-
-車端仍只能從 protected `main` 接手，並記錄實際 clone 後的完整 commit SHA。不要改成 pin UI feature branch，也不要因畫面移動順暢就省略 telemetry、ACK 或 physical safety 驗證。
+畫面在 `preparing` 或 `localizing` 時提示換段準備，`moving` 才進行一般追蹤。抵達或進入終態時停止動畫。動畫結束不能當作命令回覆、到站或物品交接的證據。
 
 ## 2. 不可跨越的安全邊界
 
-下一位 AI 必須遵守以下規則：
+1. `dry-run` 只供模擬。接入 Aurora 或 ROS 之前，先確認實際的 topic、座標系、單位、方向、地圖切換及安全停止條件，不得猜測。
+2. 網站 `CANCEL` 是取消要求。真車移動時必須另有現場負責人與實體急停裝置。
+3. 車端只持有單車權杖與日後核准的 TLS 資料。禁止保存 `SUPABASE_SECRET_KEY` 或其他伺服器密鑰。
+4. GitHub、聊天、截圖與日誌不得出現權杖、私鑰、精準座標、姓名、電話或取件憑證。
+5. `accepted` 只代表接受命令。硬體完成且有可信證據後才能回報 `completed`。
+6. 路線校驗值、車輛範圍、期限、開機識別、序號或允許路段任一不符時，拒絕執行。
+7. 置物艙與保管證據未通過驗收前，不載物，也不執行完整實車投遞。
 
-1. 不把 Python `dry-run` 改名後宣稱為 Aurora／ROS adapter。
-2. 不在不知道 ROS topic、frame、單位、方向、map switch 或 safe-stop 語意時猜實作。
-3. 不把一般網站的 CANCEL 當成 emergency stop；真車移動時必須有實體 e-stop 與現場 owner。
-4. 不在車端保存 `SUPABASE_SECRET_KEY`；車端只持有單車 scoped token 與未來核准的 TLS material。
-5. 不把 token、private key、精準座標、姓名、電話或取件 credential 貼到 GitHub、聊天、截圖或 log。
-6. `accepted` 只表示 agent 接受命令；只有硬體完成並取得可信 evidence 才能回 `completed`。
-7. route checksum、vehicle scope、command expiry、boot／sequence 或 allowed segment 任一不符都 fail closed。
-8. 在置物艙與 custody evidence 完成前，不載物、不執行完整實體投遞。
+## 3. 建立車端測試基線
 
-## 3. Tutorial：在車端電腦建立可驗證的基線
+本節只在未設定車輛身分的環境驗證原始碼和契約。
 
-這一節只驗證 repository 與 contract，不會控制真車。
-
-### 3.1 Clone protected `main` 並記錄 contract commit
+### 3.1 取得主分支並記錄契約版本
 
 ```bash
 git clone --branch main --single-branch https://github.com/ericchen2023/go-by-myself-website.git
@@ -86,7 +72,7 @@ git pull --ff-only origin main
 git rev-parse HEAD
 ```
 
-確認 `git status --short --branch` 沒有本機變更，並在 GitHub 的 `main` 最新 commit 看見 `quality`、`browser`、`database`、`edge-contract` 全綠。把 `git rev-parse HEAD` 的完整 SHA 記到車端 repo 的依賴文件；不要只寫 branch 名稱，避免 contract 日後悄悄改變。
+確認 `git status --short --branch` 沒有本機變更，並核對 GitHub 上同一個版本的 `quality`、`browser`、`database`、`edge-contract` 全部通過。將 `git rev-parse HEAD` 的完整 SHA 記入車端依賴文件，避免分支更新後無法重現測試。
 
 ### 3.2 確認工具版本
 
@@ -99,7 +85,7 @@ git --version
 
 基準為 Node.js 24 LTS、npm 10+、Python 3.10+。專案允許 Node 22–24，但 CI 使用 Node 24。
 
-### 3.3 安裝並跑不需 secret 的測試
+### 3.3 安裝並執行免密鑰測試
 
 ```bash
 npm ci
@@ -107,7 +93,7 @@ npm run doctor
 npm run check
 ```
 
-`npm run test:python-agent` 會在 Linux 優先使用 `python3`、Windows 優先使用 `python`；需要覆寫時可將 `PYTHON` 指向核准的 executable。也可單獨重跑：
+Linux 優先使用 `python3`，Windows 優先使用 `python`。若有需要，將 `PYTHON` 指向核准的執行檔。以下三項可分開重跑。
 
 ```bash
 npm run contract:fixtures
@@ -115,30 +101,30 @@ npm run test:python-agent
 npm run docs:check
 ```
 
-預期重點：
+- `doctor` 列出的工具、套件鎖定檔與命令格式檔都應顯示 `✓`。
+- 契約測試會載入命令、遙測和故障資料，驗證 `ndhu-four-stop-route-v5`。
+- Python 測試應顯示 `OK`。項目數請對照相同版本的 CI 紀錄。
+- 文件檢查必須通過本機連結、校園版本、校驗值和四個公開站點的比對。
 
-- `doctor` 的 Node、npm、Python、git、lockfile 與 command schema 都是 `✓`。
-- fixtures 顯示 command、telemetry、fault envelopes 已載入，並驗證 `ndhu-four-stop-route-v5`。
-- Python 顯示 10 tests、結果 `OK`。
-- 文件檢查確認所有本機連結可解析，且交接文件的 route version、checksum 與四個公開站點仍和 canonical graph 一致。
+若任何指令失敗，先檢查執行環境及取得的版本，暫停車控整合。
 
-如果上述任一指令失敗，先修環境或 repository checkout；不要進入車控整合。
+### 3.4 確認設定不足時會拒絕啟動
 
-### 3.4 確認目前確實 fail closed
+**只在未載入車端憑證的乾淨環境執行這項負向測試。** 身分完整時，`agent.py` 通過預檢後會開始取得命令。要驗證連線請改用[唯讀預檢](#53-唯讀連線預檢)。
 
 ```bash
 python3 gateway/python_agent/agent.py
 ```
 
-在未設定 identity 時，程式應以 `Robot identity/control plane environment is incomplete.` 結束。將 `PYTHON_AGENT_ADAPTER` 設成非 `dry-run` 時，應以 `Aurora/ROS adapter is not implemented` 結束。這兩個失敗都是目前正確的安全行為。
+未設定身分時，程式應回報 `Robot identity/control plane environment is incomplete.`。若 `PYTHON_AGENT_ADAPTER` 指定了 `dry-run` 以外的值，應回報 `Aurora/ROS adapter is not implemented` 並停止。
 
-## 4. How-to：先完成車端唯讀盤點
+## 4. 車端唯讀盤點
 
-不要一開始就改控制程式。先在車輛靜止、輪子架空或依 robot team 指定的安全狀態下蒐集資料，完成 [Robot integration questionnaire](ROBOT_QUESTIONNAIRE.md)。
+請先由車端團隊確認車輛靜止、輪子架空或處於指定的安全狀態，再蒐集資料並完成[現場盤點表](ROBOT_QUESTIONNAIRE.md)。本階段不變更控制程式。
 
 ### 4.1 系統與 ROS 基線
 
-Linux／Jetson 可先執行：
+在 Linux／Jetson 核對系統。只有已確認使用 ROS 1 的環境才執行 ROS 相關指令。
 
 ```bash
 uname -a
@@ -153,11 +139,11 @@ rosnode list
 rostopic list
 ```
 
-如果不是 ROS1，記錄實際 middleware 與版本，不要安裝或假設 ROS1。輸出分享前先遮蔽 IP、使用者名稱、hostname、token、certificate path 與校園網路資訊。
+其他環境請記錄實際的中介軟體與版本，無須安裝 ROS 1。分享前先遮蔽 IP、使用者名稱、主機名稱、權杖、憑證路徑及校園網路資訊。
 
-### 4.2 找出 controller contract
+### 4.2 確認控制器通訊介面
 
-針對候選 topic／service，只做讀取與型別檢查：
+下列 topic、service 和訊息型別都是占位名稱。以現場確認的名稱替換，只執行讀取和型別檢查。
 
 ```bash
 rostopic info /candidate_topic
@@ -167,25 +153,24 @@ rosservice list
 rosservice info /candidate_service
 ```
 
-只有 robot owner 同意且車輛保持安全時，才擷取單筆非敏感 sample：
+只有車端負責人同意且車輛處於安全狀態時，才能擷取一筆非敏感樣本。
 
 ```bash
 rostopic echo -n 1 /candidate_pose_topic
 ```
 
-必須取得並文件化：
-
-- localization pose 的 topic、message type、frequency、frame ID、x/y 單位與 heading convention；
-- `map`／`odom`／`base_link` 關係，以及 Aurora S 使用的實際 frame；
-- taught-route／`.stcm` 的啟動、取消、安全停止、完成與失敗介面；
-- map switch／relocalization 的開始、成功、timeout 與失敗訊號；
-- battery voltage、low-battery policy、障礙與 fault states；
-- controller reboot、斷線與 command replay 時的行為；
-- 實體 e-stop 的 owner、觸發方式與復原步驟。
+| 盤點項目 | 必須留下的依據 |
+| --- | --- |
+| 定位 | topic、訊息型別、頻率、frame ID、座標單位、朝向定義，以及 `map`、`odom`、`base_link` 與 Aurora S 的關係 |
+| 示教路線 | `.stcm` 的啟動、取消、安全停止、完成及失敗介面 |
+| 地圖切換 | 重新定位的開始、成功、逾時和失敗訊號 |
+| 供電與異常 | 電壓、低電量處置、障礙物和故障狀態 |
+| 復原 | 控制器重新啟動、斷線及命令重送時的行為 |
+| 現場安全 | 實體急停的負責人、觸發方式與復原步驟 |
 
 ### 4.3 盤點完成的輸出
 
-在車端 repo 建立一份不含秘密的 evidence 文件，至少包含：
+將這份紀錄存放在車端的非公開專案。保留證據來源，不填入任何密鑰。
 
 ```text
 Vehicle / controller model:
@@ -205,9 +190,9 @@ Known gaps:
 
 `.stcm` 可記錄檔名、方向與 SHA-256，但不要把校園精準座標或未公開的 map 放進 public repository。
 
-## 5. How-to：建立 production-shaped staging 連線
+## 5. 連線測試環境
 
-獨立 hosted staging 已建立。網站端與車端只透過下列公開 contract URL 連線；任何 token、pepper 或 Supabase secret key 都不記錄在 Git、本文或聊天。
+下方列出可公開的測試站網址及測試車輛識別資料。權杖、憑證雜湊密鑰與 Supabase 特權金鑰只透過核准管道交付。
 
 ```text
 Frontend: https://go-by-myself-website-git-staging-hsuanisgay.vercel.app
@@ -217,15 +202,14 @@ Staging vehicle code: GBM-01
 Staging vehicle UUID: 52a9b769-0e51-4c9c-9490-1c0b4ca0f7d2
 ```
 
-2026-08-31 已完成GBM-01交接輪替：staging owner以新的256-bit高熵值替換Edge secret，並以`GET /state`實測HTTP 200與vehicle scope一致。token值仍不寫入repository或本文，只能透過受控password manager、面交或等價安全管道提供給車端owner；不要要求AI從log、GitHub或browser bundle找回。
+2026-08-31 完成 `GBM-01` 的 256 位元權杖輪替。負責人已驗證本車狀態端點回傳 HTTP 200，且身分範圍符合預期。需要新憑證時請由負責人透過受控管道交付，不從日誌、GitHub 或前端程式找回。
 
-### 5.1 Owner 在 Supabase／資料庫端完成
+### 5.1 測試站負責人的設定
 
-1. 已建立 `go-by-myself-staging`，並從空資料庫套用全部 `supabase/migrations/`。
-2. 已部署 `robot-api`；[`supabase/config.toml`](../supabase/config.toml) 的 `verify_jwt=false` 保持不變，函式內自行驗證scoped token。
-3. 已建立 active staging vehicle `GBM-01`；`routeValidationEnabled=false`，未核准前不可切換。
-4. 已產生新的高熵、每車獨立token並同步更新Edge secret；車端owner從受控交接管道取得，不在Git或聊天傳遞。
-5. Edge secrets 依 `clientId=gbm-01` 命名；Supabase API keys由hosted Edge自動注入：
+1. 核對 `go-by-myself-staging` 已套用的 migration。版本差異見[分支和資料庫版本](IMPLEMENTATION_STATUS.md#分支和資料庫版本)。
+2. 確認 `robot-api` 已部署。[設定檔](../supabase/config.toml)保留 `verify_jwt=false`，由函式核對單車權杖。
+3. 確認 `GBM-01` 已建立且 `routeValidationEnabled=false`，未核准前維持關閉。
+4. 每車使用獨立高熵權杖。以 `clientId=gbm-01` 為例，前兩個值由負責人設定，最後一個由平台注入。
 
 ```text
 ROBOT_GBM_01_TOKEN
@@ -233,11 +217,11 @@ ROBOT_GBM_01_VEHICLE_ID
 SUPABASE_SECRET_KEYS (auto-injected; JSON key dictionary)
 ```
 
-Secret key只留在Edge，不能交給車端。Staging另外設定`APP_ORIGIN`為正式的staging frontend origin；不得使用demo hostname。
+Supabase 特權金鑰只留在 Edge。`APP_ORIGIN` 使用[測試站來源](DEPLOYMENT.md#supabase-與-edge)，不可填入公開展示網址。
 
-### 5.2 車端只設定 scoped values
+### 5.2 車端的單車身分設定
 
-`CONTROL_PLANE_URL` 使用已建立的 robot function base：
+使用下方網址作為 `CONTROL_PLANE_URL`。
 
 ```text
 https://aiuajbflpwdzkaeeocab.supabase.co/functions/v1/robot-api
@@ -256,22 +240,27 @@ PYTHON_AGENT_ADAPTER=dry-run
 PYTHON_AGENT_LEDGER=/var/lib/go-by-myself/python-agent-ledger.json
 ```
 
-不要把真值寫進 `.env.example` 或 commit。正式常駐時使用權限受限的 service manager secret／environment file；token 檔僅 service account 可讀。credential rotation 與 revoke 演練完成前，不進真車測試。
+憑證只載入目前程序，或以權限受限的服務設定交付。憑證檔案只供服務帳號讀取，不寫入版本控制或環境範例。完成輪替及撤銷演練前，不進行實車測試。
 
-目前 Node config 雖保留 `ROBOT_CERT_PATH`／`ROBOT_PRIVATE_KEY_PATH` 欄位，但 Node client與 Python agent 都尚未把 client certificate 加入 HTTP transport。現在只有一般 HTTPS server certificate validation；完成 mTLS／client certificate transport與rotation測試前，不得宣稱雙向 TLS 已就緒。
+Node 設定雖有 `ROBOT_CERT_PATH` 與 `ROBOT_PRIVATE_KEY_PATH`，但 Node 與 Python 都只驗證 HTTPS 伺服器憑證。還須實作用戶端憑證傳輸及輪替測試，才能宣稱支援雙向 TLS。
 
-### 5.3 先做read-only Supabase連線預檢
+### 5.3 唯讀連線預檢
 
-這是車端第一次連線的唯一入口。它只呼叫本車的`GET /state`，不會取得command、不會送ACK、不會呼叫hardware，也不會改變Supabase資料。
+第一次連線只讀取本車的 `GET /api/v1/robot/vehicles/{id}/state`。預檢不取得命令、不回報事件、不呼叫硬體，也不變更資料庫。
 
-本次交接輪替已完成。車端先使用受控交接值執行read-only preflight；只有憑證疑似外洩、車端owner變更或例行rotation時才重跑下列程序：
+<details>
+<summary>交接人員變更、疑似外洩或定期輪替時的處理步驟</summary>
 
-1. staging owner在Supabase Edge Function secrets產生新的32-byte以上高熵值，更新`ROBOT_GBM_01_TOKEN`；不要沿用hosted smoke token。
-2. 以受控password manager、面交或等價安全管道把同一值交給車端owner；不得貼在聊天、issue、PR、截圖或本文。
-3. 車端只把token載入目前process或權限受限的service secret。輪替成功後，舊token必須無法通過preflight。
-4. `ROBOT_GBM_01_VEHICLE_ID`維持本文UUID；若變更，網站端secret與車端env必須同時更新。
+1. 由測試站負責人在 Supabase Edge 以至少 32 位元組的高熵值更新 `ROBOT_GBM_01_TOKEN`。不得沿用早期測試權杖。
+2. 透過受控密碼管理器或面交等核准管道交付。不要貼到聊天、issue、PR、截圖或文件中。
+3. 只將權杖載入執行程序或受保護的服務設定。輪替後確認舊權杖無法通過預檢。
+4. `ROBOT_GBM_01_VEHICLE_ID` 應與車端 UUID 一致。若有變更，Edge 與車端必須同步更新。
 
-公開值可參考[`vehicle.env.example`](../gateway/python_agent/vehicle.env.example)。Linux／Jetson可在shell中設定：
+</details>
+
+公開設定見 [vehicle.env.example](../gateway/python_agent/vehicle.env.example)。依作業系統選擇下列其中一組指令。
+
+**Linux 或 Jetson**
 
 ```bash
 export CONTROL_PLANE_URL='https://aiuajbflpwdzkaeeocab.supabase.co/functions/v1/robot-api'
@@ -284,7 +273,7 @@ read -rsp 'Scoped robot token: ' ROBOT_CLIENT_TOKEN; export ROBOT_CLIENT_TOKEN; 
 python3 gateway/python_agent/connection_check.py
 ```
 
-Windows PowerShell 7可使用：
+**Windows PowerShell 7**
 
 ```powershell
 $env:CONTROL_PLANE_URL = 'https://aiuajbflpwdzkaeeocab.supabase.co/functions/v1/robot-api'
@@ -297,62 +286,62 @@ $env:ROBOT_CLIENT_TOKEN = Read-Host 'Scoped robot token' -MaskInput
 python gateway/python_agent/connection_check.py
 ```
 
-成功時只會輸出`ok`、`authenticated`、`vehicleScopeMatched`、`vehicleId`、`vehicleState`與`connectivity`。車輛尚未送telemetry時，`vehicleState`為`null`或`connectivity=offline`仍可算身分連線成功；non-null state若缺少正確vehicle ID會fail closed。輸出不含token、Authorization header、route job ID或raw pose。
+成功時只輸出 `ok`、`authenticated`、`vehicleScopeMatched`、`vehicleId`、`vehicleState` 與 `connectivity`。尚未送出遙測時，`vehicleState` 為 `null` 或 `connectivity=offline` 仍可能通過身分檢查。若回傳的狀態物件缺少正確車輛 ID，程式會拒絕繼續。摘要不含權杖、授權標頭、工作識別碼或原始位置。
 
-常見失敗：
+| 預檢錯誤 | 處理方式 |
+| --- | --- |
+| `ENV_CONFIG_INVALID` | 補齊本機環境變數，此時尚未連到 Supabase |
+| `ROBOT_IDENTITY_INVALID` | 停止重試，由車端及測試站負責人核對用戶端身分與輪替紀錄 |
+| `ROBOT_SCOPE_DENIED` | 核對授權車輛 UUID，不嘗試其他車輛 |
+| `CONTROL_PLANE_RESPONSE_INVALID` | 停止程序，保留去識別化的 HTTP 狀態，請網站團隊查驗回應格式 |
+| `CONTROL_PLANE_UNREACHABLE` | 依序檢查 DNS、TLS、代理伺服器、防火牆與對外 HTTPS |
 
-- `ENV_CONFIG_INVALID`：本機缺少必要env，未連到Supabase。
-- `ROBOT_IDENTITY_INVALID`：client ID／token／Edge secret不一致；停止重試並由兩位owner核對輪替。
-- `ROBOT_SCOPE_DENIED`：vehicle UUID不屬於此client；不要改成另一台vehicle碰運氣。
-- `CONTROL_PLANE_RESPONSE_INVALID`：Supabase回應不是可信JSON envelope；停止agent並保留不含secret的HTTP狀態供網站端查修。
-- `CONTROL_PLANE_UNREACHABLE`：先查DNS、TLS、proxy/firewall與校園網路outbound HTTPS。
+### 5.4 模擬命令與回報
 
-### 5.4 再以Python dry-run驗證outbound command contract
-
-只有read-only preflight成功後，才執行`agent.py`。程式啟動時會再次強制執行同一個identity/scope preflight；通過後才開始poll command並回報event。`PYTHON_AGENT_ADAPTER=dry-run`不會控制真車：
+唯讀預檢成功後，才可在核准的測試環境執行 `agent.py`。程式會重新驗證身分與車輛範圍，再輪詢並回報事件。`PYTHON_AGENT_ADAPTER=dry-run` 不控制硬體，但會在測試站留下紀錄。
 
 ```bash
 python3 gateway/python_agent/agent.py
 ```
 
-通過條件：
+驗收時逐項確認以下結果。
 
-- 錯 token 回 `ROBOT_IDENTITY_INVALID`，不是模糊的 Supabase gateway 401。
-- 正確 token 只能取得同一 `ROBOT_VEHICLE_ID` 的 command。
-- duplicate `commandId` 不重做；final event 可在網路恢復後重送。
-- 長時間 DISPATCH dry-run 時仍可收到 CANCEL。
-- accepted 與 completed 分成兩筆 event。
-- ledger 在 process restart 後仍存在，且不含 token 或 PII。
+- [ ] 權杖不符時，服務回報 `ROBOT_IDENTITY_INVALID`。身分正確時只能取得本車命令。
+- [ ] 重複的 `commandId` 不再執行。網路恢復後可重送最終事件。
+- [ ] 長時間 `DISPATCH` 期間仍可收到 `CANCEL`。
+- [ ] `accepted` 與 `completed` 分開記錄，重新啟動後紀錄仍在，且不含權杖或個資。
 
-Python harness目前**不會送telemetry，也沒有health server**。Hosted telemetry、stale/offline與SVG marker的staging測試應先使用Node simulator：
+Python 目前沒有遙測傳送及健康檢查服務。驗證遙測逾時、離線和 SVG 位置時，改用 [Node 模擬器](../gateway/README.md)。
 
 ```bash
 npm run gateway
 ```
 
-Node gateway readiness：
+預設的本機健康檢查端點如下。
 
 ```text
 GET http://127.0.0.1:8788/health/live
 GET http://127.0.0.1:8788/health/ready
 ```
 
-未設定 control plane 時，`live` 應回 200，`ready` 應回 503／degraded。
+尚未設定控制服務時，`live` 應回傳 200，`ready` 應回傳 503 及 `degraded`。
 
-## 6. How-to：實作真實 Aurora／ROS adapter
+## 6. Aurora 與 ROS 硬體介面
 
-建議在獨立的 private robot repo 實作，並 pin 本 repo 的 contract commit；不要把 Aurora 專用依賴塞進公開網站 bundle。
+建議在獨立的非公開車端專案實作，記錄網站契約的 commit SHA。Aurora 專用相依套件不加入公開網站。
 
 ### 6.1 現有 Python agent 可重用的部分
 
-- [`agent.py`](../gateway/python_agent/agent.py)：outbound poll、背景 command execution、CANCEL 並行、durable command ledger。
-- [`contract.py`](../gateway/python_agent/contract.py)：version、expiry、vehicle、route checksum、physical mapping gate。
-- [`fixtures.json`](../contracts/fixtures.json)：正向 command／telemetry／fault samples。
-- [`invalid-fixtures.json`](../contracts/invalid-fixtures.json)：必須 fail closed 的負向 samples。
+| 檔案 | 用途 |
+| --- | --- |
+| [agent.py](../gateway/python_agent/agent.py) | 主動輪詢、背景執行、並行取消及持久化命令紀錄 |
+| [contract.py](../gateway/python_agent/contract.py) | 驗證版本、期限、車輛、校驗值與實體對照 |
+| [fixtures.json](../contracts/fixtures.json) | 有效的命令、遙測與故障樣本 |
+| [invalid-fixtures.json](../contracts/invalid-fixtures.json) | 必須拒絕的錯誤樣本 |
 
-### 6.2 Hardware adapter 最小介面
+### 6.2 硬體介面的最小需求
 
-實機 adapter 至少要提供 thread-safe 的：
+下列介面需支援多執行緒安全存取。
 
 ```python
 class HardwareAdapter:
@@ -366,42 +355,38 @@ class HardwareAdapter:
         """Report controller/localization readiness without secrets or precise public pose."""
 ```
 
-必要語意：
+| 命令或情境 | 必須遵守的行為 |
+| --- | --- |
+| `DISPATCH` | 核對當前狀態後啟動單一示教路段，收到控制器完成訊號才回覆 `completed` |
+| `CANCEL` | 可與派車並行。安全停止應能去重，且不受競爭中的車況字串阻擋 |
+| `RETURN_TO_BASE` | 車端團隊提出證據前，維持不支援或拒絕 |
+| `OPEN_COMPARTMENT` | 目前沒有實體能力，必須拒絕，不得模擬成功 |
+| 異常中止後重啟 | 已接受但結果未知的命令須交由操作員核對，不得推定完成 |
 
-- `DISPATCH`：驗證目前狀態後啟動單一 taught-route leg；等待 controller 的真正完成訊號才回 `completed`。
-- `CANCEL`：不依賴 racing vehicle-state precondition；可與 DISPATCH 並行，執行 idempotent safe-stop policy。
-- `RETURN_TO_BASE`：沒有經 robot team 證明前保持 unsupported／rejected。
-- `OPEN_COMPARTMENT`：目前沒有實體能力，必須 rejected；不得回 synthetic completed。
-- process crash／restart：不能把「曾 accepted、結果未知」猜成 completed，必須進 operator reconciliation。
+### 6.3 補齊 Python 遙測傳送功能
 
-### 6.3 補齊 Python telemetry sender
+Python 仍缺少這項功能。實作時依[遙測格式](../contracts/telemetry.schema.json)逐項核對。
 
-Python agent 尚缺這一段。實作時以 [`telemetry.schema.json`](../contracts/telemetry.schema.json) 為唯一格式，並加入：
+1. 每次啟動產生一個固定的 UUID 作為 `bootId`。同次啟動的 `sequence` 必須嚴格遞增。
+2. `receivedAt` 由伺服器產生。電池可回報電壓，未校正時 `percent` 必須為 `null`。
+3. 在車端或 Gateway 將位置對應到路線，公開地圖只收 `segmentId + progress`。路段須屬於目前行程，版本與校驗值須符合第 9 節。
+4. `degraded` 可保留最後可信位置。`invalid` 或 `off_route` 不更新公開標記。
+5. 網路中斷時可以暫存資料。補送時，過期的開機識別或倒退序號不能覆寫現況。
 
-- 每次 process boot 產生並固定一個 UUID `bootId`；
-- 同一 boot 的 `sequence` 嚴格單調增加；
-- `receivedAt` 不由車端送，server 產生；
-- voltage 可送，未校正前 `percent` 必須是 `null`；
-- map matching 在車端／gateway 完成，網站只收 `segmentId + progress`；
-- `degraded` 可保留 last-known marker，`invalid`／`off_route` 不更新公開 marker；
-- 只允許目前 leg 的 `segmentId`，version／checksum 固定為本文 Reference 值；
-- 網路中斷可緩衝，但退休 boot 或倒退 sequence 不得倒寫 current state。
+### 6.4 硬體介面的必測案例
 
-### 6.4 實機 adapter 的必測案例
+| 類別 | 必測情境 |
+| --- | --- |
+| 契約與身分 | 未知主版本、錯車、錯誤校驗值、路段或位置不符 |
+| 命令生命週期 | 逾期、重複、接受或完成回覆遺失、重啟後重送 |
+| 取消 | 在 3 至 8 分鐘的派車途中收到 `CANCEL`。安全停止失敗須回報失敗或故障，不可回報取消成功 |
+| 定位與網路 | 控制器中斷、定位逾時、偏離、障礙物及故障 |
+| 回報順序 | 更換開機識別、倒退序號與舊封包重送 |
+| 電池 | 只有電壓時，不推算電量百分比 |
 
-1. unknown schema major version；
-2. wrong vehicle、checksum、leg 或 segment；
-3. expired command 與 duplicate command；
-4. accepted ACK 遺失、completed ACK 遺失與 restart replay；
-5. 3–8 分鐘 DISPATCH 中收到 CANCEL；
-6. controller disconnect、localization timeout、off-route、obstacle 與 fault；
-7. boot ID 更新、sequence 倒退與舊 boot replay；
-8. voltage-only battery 不虛構百分比；
-9. safe-stop 失敗會回 failed/fault，而不是 cancelled success。
+## 7. 核准校園站點對照
 
-## 7. How-to：核准 A–D 與四站 mapping
-
-目前 [`physical-route-manifest.v1.json`](../contracts/physical-route-manifest.v1.json) 的安全狀態是：
+[校園實體路段檔](../contracts/physical-route-manifest.v1.json)目前維持下列安全設定。
 
 ```text
 capabilityEnabled = false
@@ -410,47 +395,46 @@ A / B / C / D = null
 所有 physical leg allowedSegmentIds = []
 ```
 
-正式 mapping 必須由 robot team、網站 graph owner 與現場 owner共同簽核。至少保存：
+正式對照須由車端團隊、網站地圖與現場負責人共同簽核，並保存以下證據。
 
-- A、B、C、D 各自對應的 `LIBRARY | ADMIN | HSS1 | HSS2`；
-- 八個方向 `A_B`、`B_A`、`B_C`、`C_B`、`C_D`、`D_C`、`A_D`、`D_A` 的 route file checksum；
-- 每段允許的 schematic edge sequence；
-- physical frame → schematic `segmentId/progress` 的 calibration 方法與誤差證據；
-- map switch／relocalization 的停車、timeout 與恢復規則。
+- A、B、C、D 與 `LIBRARY`、`ADMIN`、`HSS1`、`HSS2` 的實際對照，不可依列出順序推定。
+- 八個方向 `A_B`、`B_A`、`B_C`、`C_B`、`C_D`、`D_C`、`A_D`、`D_A` 的路線檔校驗值及各段允許的路徑順序。
+- 從實體座標換算到 `segmentId + progress` 的校正方法和誤差證據。
+- 切換地圖與重新定位時的停車、逾時及恢復規則。
 
-不要直接在 staging DB 手動翻 flag。以 code review 更新 manifest／migration／tests，確認 `npm run contract:fixtures` 與 database CI 全綠，再由 owner 在 staging 個別啟用車輛。
+透過審查更新對照檔、migration 及測試。`npm run contract:fixtures` 與資料庫 CI 通過、現場條件齊備後，才由負責人逐車啟用。禁止直接手動變更測試資料庫的開關。
 
-## 8. Supervised physical route validation
+## 8. 有人監督的空載驗證
 
-### 8.1 Physical GO checklist
+### 8.1 實車移動前的核准清單
 
-全部打勾才允許第一段移動：
+第一段移動前必須全部確認。
 
-- [ ] [30 題 robot questionnaire](ROBOT_QUESTIONNAIRE.md) 已回答並由 robot owner 確認。
-- [ ] Aurora／ROS adapter 通過相同 v2 fixtures 與故障測試。
-- [ ] A–D mapping、route checksum、方向與 allowed segments 已簽核。
-- [ ] staging vehicle、per-client token、TLS／rotation／revoke 已驗證。
-- [ ] 現場 operator、robot owner、incident contact 已具名。
-- [ ] 實體 e-stop 已測試，並在現場人員手上。
-- [ ] 測試區域受控、車輛空載、無一般路人進入路線。
-- [ ] safe-stop、disconnect、off-route 與 controller fault procedure 可執行。
-- [ ] operator workspace 能看到 connectivity、state、leg、progress 與 last update。
-- [ ] capability kill switch 可立即關閉，且不影響 demo。
+- [ ] [30 題現場盤點](ROBOT_QUESTIONNAIRE.md)已由車端負責人確認。
+- [ ] Aurora／ROS 介面通過 v2 契約樣本和故障測試。
+- [ ] A–D 對照、路線校驗值、方向與允許路段已簽核。
+- [ ] 已驗證測試車輛、單車權杖、TLS、憑證輪替與撤銷。
+- [ ] 現場操作員、車端負責人、事故聯絡人已具名。
+- [ ] 實體急停已測試，裝置由現場人員持有。
+- [ ] 測試區域受控，車輛空載，沒有一般路人進入路線。
+- [ ] 可執行安全停止、斷線、偏離及控制器故障的處置程序。
+- [ ] 操作員看得到連線狀態、車況、路段、進度及最後更新時間。
+- [ ] 可立即關閉實車功能，且不影響公開展示。
 
 ### 8.2 執行順序
 
-1. 車不動：錯 token、錯 vehicle、expired、duplicate、checksum mismatch。
-2. 輪子架空或 robot team 認可的靜態狀態：accepted/completed、telemetry、CANCEL。
-3. 受控場地：一台車、單一 leg、空載、步行人員隨車、e-stop 在手。
-4. 故障演練：network disconnect、late ACK、process restart、off-route、safe-stop。
-5. 單段證據通過後，才逐一測八個已示教方向。
-6. 本階段結束時 route job 可 completed；**delivery 不得 completed**。
+1. 車輛靜止時驗證錯誤權杖、錯車、逾期、重複命令及校驗值不符。
+2. 在輪子架空或團隊認可的靜態條件下，檢查接受與完成回覆、遙測和取消。
+3. 在受控區域以單車、單段、空載方式進行。隨車人員步行陪同並持有實體急停。
+4. 演練網路中斷、回覆延遲、程序重啟、偏離路線及安全停止。
+5. 單段驗證通過後，才逐一測試八個已示教方向。
+6. 最後可完成路線驗證工作，**不得將投遞標示為完成**。
 
-任一實測結果與 manifest／checksum／frame 不一致，立即關閉 capability，保留已遮蔽的 evidence，回到 calibration 與 root-cause review。
+若實測結果與核准檔、校驗值或座標系不符，立即關閉實車能力。保留遮蔽敏感資料後的證據，重新校正並調查原因。
 
-## 9. Reference：Robot contract v2
+## 9. 車端通訊契約 v2
 
-### 9.1 固定版本
+### 9.1 校園固定版本
 
 ```text
 schemaVersion: 2
@@ -459,26 +443,26 @@ routeGraphChecksum: sha256:903ad46062842c61458665472452f6f56bdeddd32c1f8bc694821
 visible stops: LIBRARY, HSS2, HSS1, ADMIN
 ```
 
-Canonical source 是 [`route-graph.v5.json`](../contracts/route-graph.v5.json)。不要在 robot repo 手寫另一份站點或 checksum。
+以[校園四站路線圖](../contracts/route-graph.v5.json)為準，不在車端專案另寫一份站點或校驗值。
 
-### 9.2 Endpoints
+### 9.2 API 端點
 
-| Method | Path | 用途 |
-|---|---|---|
-| `GET` | `/api/v1/robot/commands?vehicleId=&after=` | 取得 scoped、v2、queued／accepted commands |
-| `POST` | `/api/v1/robot/commands/{id}/events` | 回 accepted／rejected／completed／failed |
-| `POST` | `/api/v1/robot/telemetry` | 寫入 v2 telemetry 與 safe projection |
-| `POST` | `/api/v1/robot/faults` | 寫入 allow-listed fault evidence |
-| `GET` | `/api/v1/robot/vehicles/{id}/state` | 取得本車 current state |
+| 方法 | 路徑 | 用途 |
+| --- | --- | --- |
+| `GET` | `/api/v1/robot/commands?vehicleId=&after=` | 讀取本車 v2 待處理或已接受的命令 |
+| `POST` | `/api/v1/robot/commands/{id}/events` | 回報接受、拒絕、完成或失敗 |
+| `POST` | `/api/v1/robot/telemetry` | 寫入 v2 遙測並更新公開狀態 |
+| `POST` | `/api/v1/robot/faults` | 寫入允許項目內的故障證據 |
+| `GET` | `/api/v1/robot/vehicles/{id}/state` | 讀取本車目前狀態 |
 
-所有 request 帶：
+命令查詢必須帶入本車 `vehicleId`，可用 `after` 指定起始時間。每次請求使用下列標頭，權杖只在執行時載入。
 
 ```text
 x-robot-client-id: gbm-01
 authorization: Bearer <scoped-token>
 ```
 
-### 9.3 Vehicle 與 quality states
+### 9.3 車況與位置品質
 
 ```text
 vehicleState = idle | preparing | localizing | moving | at_stop |
@@ -488,93 +472,84 @@ quality = valid | degraded | invalid | off_route
 connectivity = online | stale | offline
 ```
 
-Staging default：最後可信 telemetry 超過 10 秒為 stale，超過 60 秒為 offline。這些值需在 physical test 後依實測調整。
+連線測試站在最後可信回報滿 10 秒時標為 `stale`，滿 60 秒標為 `offline`。實車測試後需依實測評估門檻。
 
 ### 9.4 常見回應
 
-| HTTP／code | 意義 | 正確處理 |
-|---|---|---|
-| `401 ROBOT_IDENTITY_INVALID` | client ID、token 或 Edge vehicle mapping 錯 | 停止重試風暴，找 provisioning owner |
-| `403 ROBOT_SCOPE_DENIED` | request target 不屬於本車 | fail closed、查 assignment |
-| `409 ROUTE_VERSION_MISMATCH` | graph version／checksum 不一致 | pin 正確 commit，不自行改 checksum |
-| `409 ROUTE_SEGMENT_NOT_ALLOWED` | segment 不屬於目前 leg | 停止公開 marker、校正 mapping |
-| `409 TELEMETRY_OUT_OF_ORDER` | sequence 倒退或 retired boot replay | 不重設 current state；查 reboot／buffer |
-| `409 ROBOT_STATE_INVALID` | command precondition 不符 | 回 authoritative state，等 operator 判斷 |
-| `409 COMMAND_EXPIRED` | command 已超過開始期限 | 未 accepted 才可由 server 安全重派 |
-| `422 CONTRACT_SCHEMA_INVALID` | envelope 不符合 JSON Schema | 先修 adapter，不做寬鬆解析 |
-| `429 RATE_LIMITED` | 送太快 | exponential backoff；telemetry 上限目前 180/min |
-| `503 ENV_CONFIG_INVALID` | Edge server secrets 未配置 | 找 staging owner；不要把 server secret 複製到車端 |
+| HTTP 與錯誤碼 | 建議處理 |
+| --- | --- |
+| `401 ROBOT_IDENTITY_INVALID` | 停止重試，請負責人核對用戶端 ID、權杖與 Edge 車輛對照 |
+| `403 ROBOT_SCOPE_DENIED` | 目標超出本車範圍，拒絕執行並確認指派 |
+| `409 ROUTE_VERSION_MISMATCH` | 重新核對契約 commit 和路線校驗值，不自行改值 |
+| `409 ROUTE_SEGMENT_NOT_ALLOWED` | 目前路段不允許這個位置，暫停公開標記並校正對照 |
+| `409 TELEMETRY_OUT_OF_ORDER` | 檢查重啟、暫存與序號，避免舊封包覆寫現況 |
+| `409 ROBOT_STATE_INVALID` | 前置條件不符，回報可信車況並等待操作員判斷 |
+| `409 COMMAND_EXPIRED` | 超過開始期限，只有尚未接受的命令才能由伺服器安全重派 |
+| `422 CONTRACT_SCHEMA_INVALID` | 修正不符合 JSON Schema 的內容，不放寬驗證 |
+| `429 RATE_LIMITED` | 逐次延長重試間隔。遙測上限為每分鐘 180 次 |
+| `503 ENV_CONFIG_INVALID` | 請測試站負責人檢查 Edge 設定，勿將伺服器密鑰複製到車端 |
 
-## 10. Reference：關鍵檔案
+## 10. 關鍵檔案
 
-| 檔案 | 權責 |
-|---|---|
-| [`contracts/route-graph.v5.json`](../contracts/route-graph.v5.json) | 四站 schematic graph 與權威 checksum |
-| [`contracts/physical-route-manifest.v1.json`](../contracts/physical-route-manifest.v1.json) | A–D、physical leg 與 capability gate |
-| [`contracts/delivery-command.schema.json`](../contracts/delivery-command.schema.json) | command v2 |
-| [`contracts/telemetry.schema.json`](../contracts/telemetry.schema.json) | telemetry v2 |
-| [`contracts/command-event.schema.json`](../contracts/command-event.schema.json) | ACK／final event v2 |
-| [`contracts/robot-fault.schema.json`](../contracts/robot-fault.schema.json) | fault v2 |
-| [`gateway/python_agent/agent.py`](../gateway/python_agent/agent.py) | Jetson outbound agent skeleton |
-| [`gateway/python_agent/connection_check.py`](../gateway/python_agent/connection_check.py) | 不取command、不控制hardware的scoped identity預檢 |
-| [`gateway/python_agent/vehicle.env.example`](../gateway/python_agent/vehicle.env.example) | 不含secret的車端staging環境範例 |
-| [`gateway/python_agent/contract.py`](../gateway/python_agent/contract.py) | Python fail-closed semantic checks |
-| [`gateway/src/simulator-hardware.js`](../gateway/src/simulator-hardware.js) | production-shaped simulator reference |
-| [`supabase/functions/robot-api/index.ts`](../supabase/functions/robot-api/index.ts) | robot HTTP boundary |
-| [`ROBOT_INTEGRATION_V2.md`](ROBOT_INTEGRATION_V2.md) | 整合與 provisioning runbook |
-| [`RUNBOOKS.md`](RUNBOOKS.md) | offline、off-route、ACK、custody procedures |
-| [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) | 已完成與 NO-GO 項目 |
+| 範圍 | 檔案 |
+| --- | --- |
+| 校園 | [四站路線圖](../contracts/route-graph.v5.json) · [A–D 對照及實體路段](../contracts/physical-route-manifest.v1.json) |
+| 花創 | [兩站路線圖](../contracts/route-graph.huachuang-v1.json) · [大門與側門實體對照](../contracts/physical-route-manifest.huachuang.v1.json) |
+| 契約 v2 | [命令](../contracts/delivery-command.schema.json) · [遙測](../contracts/telemetry.schema.json) · [事件](../contracts/command-event.schema.json) · [故障](../contracts/robot-fault.schema.json) |
+| Jetson | [命令處理](../gateway/python_agent/agent.py) · [唯讀預檢](../gateway/python_agent/connection_check.py) · [環境範例](../gateway/python_agent/vehicle.env.example) · [契約檢查](../gateway/python_agent/contract.py) |
+| 控制服務 | [Node 模擬器](../gateway/src/simulator-hardware.js) · [robot-api](../supabase/functions/robot-api/index.ts) |
+| 維護 | [整合步驟](ROBOT_INTEGRATION_V2.md) · [異常處理](RUNBOOKS.md) · [驗證進度](IMPLEMENTATION_STATUS.md) |
 
 ## 11. 下一位 AI 的交付清單
 
-下一位 AI 不應直接宣稱「接車完成」。它的第一輪交付應是：
-
-1. 車端系統／ROS／controller inventory，敏感資料已遮蔽。
-2. 完整回答 `ROBOT_QUESTIONNAIRE.md`，未知項明確標 `UNKNOWN`。
-3. read-only Supabase preflight結果（只含`ok/authenticated/scope/state/connectivity`）與車端repo pin的網站contract commit SHA。
-4. Aurora／ROS adapter 設計與實際 controller interface evidence。
-5. Python telemetry sender、health/readiness、boot／sequence persistence 的測試。
-6. 正反 fixtures、duplicate、late ACK、restart、CANCEL、disconnect、off-route 測試結果。
-7. A–D mapping、八方向 route checksum 與 allowed edge proposal；未簽核前 capability 保持 off。
-8. scoped credential／TLS／rotation／revoke runbook，不含 secret 本文值。
-9. 第一段 supervised no-cargo test plan、具名 owner 與 rollback／kill-switch。
-10. 真車測試後的 redacted evidence 與 GO／NO-GO 結論。
+| 階段 | 交付內容 |
+| --- | --- |
+| 首輪盤點 | 遮蔽敏感資訊的系統、ROS 和控制器清單。完成 30 題盤點，未查證處標示 `UNKNOWN` |
+| 連線證據 | 記錄固定的網站契約 commit SHA。預檢摘要只保留成功與否、驗證結果、授權範圍是否一致、車況及連線狀態 |
+| 實作計畫 | Aurora／ROS 硬體介面與控制器證據。列出遙測、健康檢查、就緒狀態、開機識別及序號持久化的測試 |
+| 故障驗證 | 正反樣本、重複命令、延遲回覆、重啟、取消、斷線及偏離的測試結果 |
+| 核准前 | A–D 對照、八方向校驗值、允許路段提案，及不含密鑰的單車身分、TLS、輪替與撤銷程序 |
+| 現場核准後 | 單段空載計畫、具名負責人、回復及緊急停用方式。驗證後交付去識別化的證據與 GO／NO-GO 結論 |
 
 ## 12. 可直接交給另一台電腦 AI 的起始提示
 
 ```text
-你正在車輛可連線的電腦上接手 go-by-myself robot integration。
+你正在可連接車輛的電腦上接手 GoByMyself 車端整合。
+校園 v5 與花創 v1 有各自的路線圖和實體對照，禁止跨場地套用。
 
-先完整閱讀 docs/VEHICLE_PC_AI_HANDOFF.md、docs/ROBOT_QUESTIONNAIRE.md、
-docs/ROBOT_INTEGRATION_V2.md、docs/RUNBOOKS.md，以及 contracts/ 下的 v2 schemas。
-只從 protected main 接手。網站 repo 是 contract source of truth；先執行 git pull --ff-only
-origin main，確認 required checks 全綠，記錄 git rev-parse HEAD 並在車端 repo pin SHA。
+先讀 docs/VEHICLE_PC_AI_HANDOFF.md、docs/ROBOT_QUESTIONNAIRE.md、
+docs/ROBOT_INTEGRATION_V2.md、docs/RUNBOOKS.md 與 contracts/ 的 v2 格式檔。
 
-Hosted staging 已建立：
-- frontend: https://go-by-myself-website-git-staging-hsuanisgay.vercel.app
-- control plane: https://aiuajbflpwdzkaeeocab.supabase.co/functions/v1/robot-api
-- vehicle UUID: 52a9b769-0e51-4c9c-9490-1c0b4ca0f7d2
-- client ID: gbm-01
-ROBOT_CLIENT_TOKEN 已由staging owner於2026-08-31輪替並透過受控交接檔提供；不要要求把token貼到聊天、一般文件或Git。
+從受保護的 main 取得契約，執行 git pull --ff-only origin main。
+確認四項必要檢查通過，將 git rev-parse HEAD 的完整結果記錄在車端專案。
 
-第一輪只做唯讀環境盤點、contract tests與read-only connection preflight。先執行
-gateway/python_agent/connection_check.py，確認scoped identity後才能跑dry-run agent。不要控制真車、不要啟用
-physical capability、不要猜 ROS topic/frame/單位，不要把 Web CANCEL 當 e-stop。
-不要在 source、聊天或 log 顯示 token、private key、精準地圖或個資。
+依交接手冊第 5 節及 gateway/python_agent/vehicle.env.example 核對測試環境。
+ROBOT_CLIENT_TOKEN 由測試站負責人安全交付，不得要求貼到聊天、文件或 Git。
 
-依交接文件輸出：
-1) 已確認的 OS/CPU/ROS/controller/route/pose/safe-stop facts；
-2) 30 題 questionnaire，未知項標 UNKNOWN；
-3) 可重現的測試結果與不含secret的read-only Supabase preflight摘要；
-4) Aurora/ROS hardware adapter 與 telemetry sender 的實作計畫；
-5) 仍阻擋 supervised no-cargo route validation 的 GO/NO-GO 清單。
+第一輪只做唯讀盤點、契約測試及 gateway/python_agent/connection_check.py 預檢。
+身分及單車授權範圍確認前，不跑 dry-run agent。
+不要控制真車、啟用實車功能、猜測 ROS topic、座標系或單位。
+不要把網站取消當成實體急停。不要公開權杖、私鑰、精準位置或個資。
 
-先規畫下一階段，再逐步實作；每一階段完成後做code/contract/security/physical gate審查，
-不得把尚未驗證的hardware fact標成完成。只有robot owner核准介面、A–D mapping/checksum、scoped identity/TLS、現場operator
-與實體 e-stop 全部就緒後，才提出單車、單段、空載的 supervised test。置物艙與
-custody 未完成前，不載物、不產生 completed delivery。
+請交付五項結果。
+1. 已確認的作業系統、CPU、ROS、控制器、路線、位置與安全停止條件。
+2. 30 題盤點結果，未確認者標示 UNKNOWN。
+3. 可重現的測試結果及去識別化的唯讀預檢摘要。
+4. Aurora／ROS 硬體介面和遙測傳送功能的實作計畫。
+5. 阻擋受監督空載驗證的項目與 GO／NO-GO 結論。
+
+先規劃再實作，每階段都審查程式碼、契約、安全性和現場條件。
+硬體證據不足時維持未驗證。車端負責人核准介面、站點對照與校驗值，
+且單車身分、TLS、現場操作員和實體急停全部就緒後，才提出單車單段空載測試。
+置物艙及保管證據未完成前，不載物、不產生已完成的投遞。
 ```
 
 ## 13. 為什麼採這個邊界
 
-公開網站顯示的是四個中文站點與 `segmentId + progress`，不是 raw SLAM x/y。這可避免 schematic map 與實體座標混用，也不公開精準車位。Robot gateway 是唯一把 controller physical facts 轉成 contract event 的 trust boundary；Database transaction 再決定 route job 或 delivery 是否能推進。如此即使 Realtime、ACK 或網路暫時中斷，也不會因為 UI 動畫或一次 HTTP success 就虛構車已抵達、艙門已開或投遞已完成。
+公開地圖依場地呈現中文站點和路段進度。原始 SLAM 座標只留在受保護環境，避免將示意地圖當成實體導航，並保護精準車位。
+
+Gateway 負責把控制器回報轉成契約事件。資料庫再以交易決定路線工作或投遞能否前進。即時連線、命令回覆或網路中斷時，畫面不會因動畫播放完畢或單次 HTTP 成功就宣稱車輛抵達、艙門開啟或物品交接完成。
+
+---
+
+[回到交接起點](#車端電腦與-ai-技術交接)　·　[現場盤點](ROBOT_QUESTIONNAIRE.md)　·　[異常處理](RUNBOOKS.md)

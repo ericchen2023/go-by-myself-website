@@ -1,86 +1,106 @@
-# Verification strategy
+[GoByMyself](../README.md)　/　[文件中心](README.md)　/　測試指南
 
-## Fast local
+# 測試與驗收
 
-```powershell
+改文件可先執行 `npm run docs:check`。準備交付時，跑完本機檢查與瀏覽器測試，再查看 [GitHub CI](../.github/workflows/ci.yml) 的四項結果。各環境的最近一次實測數字見[驗證進度](IMPLEMENTATION_STATUS.md)。
+
+## 本機快速檢查
+
+建議使用 Node.js 24 LTS、npm 10 以上、Python 3.10 以上和 Git。專案接受 Node.js 22 至 24。CI 使用 Node.js 24 與 Python 3.10。
+
+```sh
+npm ci
 npm run doctor
 npm run check
 ```
 
-`check` 包含 ESLint、TypeScript checked JS、Vitest、Python agent unittest、JSON contract、交接文件連結／route pin、兩種 build、adapter boundary 與 gzip budgets。GitHub `quality` job 固定使用 Node 24 與 Python 3.10 執行同一指令，避免 Windows 有 `python`、Jetson 只有 `python3` 時產生假的通過結果。
+`check` 會執行 ESLint、TypeScript 型別檢查、Vitest、Python 單元測試、契約與文件檢查，接著建置展示版、連線版和 Vercel 版本，最後檢查依賴隔離與 gzip 大小。瀏覽器、資料庫和 Deno 另有獨立工作。
 
-Python agent目前共10個unittest，其中五個專門驗證read-only connection preflight不輸出token、Authorization header或raw pose、能把hosted 401轉成穩定的`ROBOT_IDENTITY_INVALID`、對缺少vehicle ID的malformed state fail closed、損壞回應不顯示traceback，且`agent.py`啟動時不能繞過preflight。
+| 只想驗證某一層 | 在專案根目錄執行 |
+| --- | --- |
+| 本機文件連結、車端交接的校園版本及校驗值 | `npm run docs:check` |
+| 共用狀態機、資料驗證與介面邏輯 | `npm run test:unit` |
+| JSON Schema、正反測試資料與路線 | `npm run contract:fixtures` |
+| Python 預檢、車端契約、重啟與取消 | `npm run test:python-agent` |
+| 展示及連線版建置 | `npm run build:demo`、`npm run build:production` |
+| 匯入隔離、建置成品大小 | 建置兩版後依序執行 `npm run boundary:check`、`npm run bundle:check` |
 
-2026-09-02 地圖、動畫與最新 `main` 安全修正合併後的 bundle：demo 27.5 KiB JS / 8.2 KiB CSS gzip，production 83.6 KiB JS / 8.2 KiB CSS gzip，全部低於 150 KiB JS／30 KiB CSS budget。本機 Edge 首次冷啟動曾量到一次 LCP 3.7 秒，隨後三次為 1.296／1.416／0.932 秒；這組資料只作本機 regression evidence，部署後仍要以真實裝置與網路的 p75 Web Vitals 判定。
+Windows 會先尋找 `python`，Linux 會先尋找 `python3`。若有多個版本，可將環境變數 `PYTHON` 指向正確的執行檔。車端預檢應拒絕缺少車輛 ID 的回應，把未授權轉成 `ROBOT_IDENTITY_INVALID`，且不在輸出暴露權杖、授權標頭、原始位置或錯誤堆疊。
 
-Robot v2需要針對單一層除錯時，可個別執行：
+## 瀏覽器與無障礙
 
-```powershell
-npm run contract:fixtures
-npm run test:python-agent
-npm run docs:check
-```
-
-GitHub的`edge-contract` job另以Deno LTS直接執行`robot-api`型別檢查與五組runtime contract tests，確認Edge使用的Ajv版本、JSON imports、正反fixtures、accepted/completed事件語意與fault vehicle scope。這些測試不需要Supabase secret。
-
-## Browser
-
-```powershell
+```sh
 npx playwright install chromium
 npm run test:e2e
 ```
 
-目前 Playwright 涵蓋 deterministic 完整旅程、arrival semantic、keyboard map、靜態與動態 sender/recipient axe、320–768 overflow、640px／320px 等效 reflow、reduced-motion 與真實 SVG geometry。地圖幾何測試固定要求四個站點、三條 canonical edge 與兩條人社站短支線，並確認 marker 仍落在本次可見路徑上。`chromium-motion` 專案刻意關閉 reduced motion，驗證首頁示意只跑一次、車輛會沿本次 SVG 路線前進、方向流光只跑有限次、互動不使用 `transition: all`。2026-09-02 完整集合為 26 passed、3 skipped、0 failed；本輪另定向通過10個地圖／動態／axe測試與1個預期skip，以及desktop／mobile各1個首屏投遞UX測試，並以實際Chromium檢查desktop、390px與320px的首頁、Step 2、Step 5，console/page error均為0。人工仍需涵蓋：NVDA/VoiceOver、實際瀏覽器 200%/400% zoom、large text、真實觸控、virtual keyboard、landscape 與低高度。
+| 檢查 | 應看到的結果 |
+| --- | --- |
+| [展示流程](../tests/e2e/demo-happy-path.spec.js) | 寄件、放件、抵達、取件到交接完成。抵達時仍留在第 7 步 |
+| [校園幾何](../tests/e2e/map-geometry.spec.js)與[花創展場](../tests/e2e/huachuang.spec.js) | 校園四站、三段主路及兩條人社短支線。花創兩站雙向、場地不混用 |
+| [動態](../tests/e2e/motion.spec.js) | 正常動態下首頁播放一次，車輛沿 SVG 行駛，流光有限次。減少動態時直接顯示位置，避免 `transition: all` |
+| [版面](../tests/e2e/ux-flow.spec.js)與[無障礙](../tests/e2e/accessibility.spec.js) | 鍵盤可選站，窄螢幕無橫向溢出，640 px／320 px 等效重排可用 |
+| [動態無障礙](../tests/e2e/dynamic-accessibility.spec.js) | 使用 axe 檢查寄件與取件的狀態變化 |
 
-## Database
+只重跑一般展示流程用 `npm run smoke:demo`。`npm run test:a11y` 只執行靜態無障礙檔，完整驗收仍需 `npm run test:e2e`。
 
-```powershell
+**人工驗收**　用 NVDA 或 VoiceOver 走一次寄件和取件，檢查實際 200% 與 400% 縮放、大字、觸控、虛擬鍵盤、橫向及低高度畫面。效能需在目標裝置和網路觀察第 75 百分位的 Web Vitals。
+
+<details>
+<summary>2026-09-02 的本機效能紀錄</summary>
+
+當時展示版 JS／CSS gzip 為 27.5／8.2 KiB，連線版為 83.6／8.2 KiB。Microsoft Edge 第一次冷啟動的 LCP 曾達 3.7 秒，後三次為 1.296、1.416、0.932 秒。這組結果只供同環境回歸比較。
+
+</details>
+
+## 資料庫與權限
+
+> [!WARNING]
+> `db:reset` 和 `local:reset` 都會重建本機資料庫並清除現有資料。先確認使用可丟棄的本機環境。以下指令需要可執行 Supabase CLI 的容器環境。
+
+```sh
 npm run local:up
 npm run db:reset
 npm run db:test
 npm run local:down
 ```
 
-必須用兩個 synthetic sender JWT、anonymous、operator、revoked operator與 robot scoped endpoint做正向/負向 matrix。`service_role`/secret測試不能被當作 RLS證據，因其本來就 bypass RLS。
+- 從空資料庫套用全部 migration，再執行 [pgTAP](../supabase/tests/database/)。即使測試失敗也要停止本機服務。
+- 用兩個不同的測試寄件人、匿名身分、操作員、已撤權的操作員及限定單車的端點分別驗證允許和拒絕。`service_role` 可略過 RLS，無法用來證明一般使用者的權限。
+- 涵蓋匿名 RPC、Google 身分、私人頻道、外鍵索引、站點配對、跨場地拒絕、預約釋放、開艙、無艙門交接、終態查詢與車輛獨立位置。
+- 重送舊開機識別、倒退序號、逾期命令和延遲回覆時，確認現況不會倒退。驗證偏離、逾時、最後可信位置以及實車能力關閉的行為。
 
-Repository／GitHub database job 的最新基線為30筆migration、131個pgTAP（RLS 28＋route integration 103）；hosted staging已套用相同的30筆migration，hosted pgTAP最近一次完整執行為93項（在第28–30筆之前）。Hosted內容已涵蓋schema/RLS、anonymous RPC denial、FK indexes、dispatch、route job、ACK、telemetry、off-route、last-known-good、sequence/retired boot replay、arrival語意、private topic ownership、physical gate、terminal projection、無艙門recovery、recipient handover、reservation release、只提供已示教站點配對與車輛獨立位置。第28–30筆（實際示教leg ID、移除學校網域判斷、車端沒回應的取消收尾）已於2026-11-06套用到hosted staging。Public Google OAuth 仍由定向 SQL 確認 anonymous 不可執行、authenticated 可執行，且 assurance 同時要求 Google identity 與 provider-verified email。Deno runtime 另有 5 組 Edge contract tests。
+## Edge Functions
 
-## Hosted staging smoke（2026-08-31；OAuth設定更新於2026-09-01）
+CI 的 `edge-contract` 工作以 Deno 檢查三個函式和共用測試。這一步不需要 Supabase 金鑰。
 
-已在 `go-by-myself-staging` 執行：
-
-- `robot-api` 錯token → `401 ROBOT_IDENTITY_INVALID`；正確GBM-01 scope → `200`；wrong vehicle → `403 ROBOT_SCOPE_DENIED`。
-- 2026-08-31交接輪替後，以新token呼叫GBM-01 `GET /state` → `200`，vehicle scope matched，safe state為`idle/online`；token值未進repository或測試輸出。
-- v2 idle telemetry → `202 accepted/currentUpdated`，隨後vehicle state為`idle/online/sequence=1`；錯major version → `422 CONTRACT_SCHEMA_INVALID`。
-- `pickup` exact staging origin preflight → `204`並回相同`Access-Control-Allow-Origin`；不存在publicRef → generic `404 PICKUP_CONTEXT_UNAVAILABLE`。
-- 無JWT的`delivery-intent` → Supabase gateway `401`。
-- Vercel `staging` branch確實載入production-shaped auth；production shell regression禁止literal `null`與假的simulator文案。
-- Google External OAuth app已正式發布；Supabase Google provider顯示Enabled；hosted第16筆auth migration與Vercel `staging` branch限定的`VITE_GOOGLE_AUTH_ENABLED=true`已確認。
-- Vercel Standard Protection維持開啟；Automation Bypass已以header實測`/health.json`回`200`與`status=ok`。GitHub Actions secret只提供給手動`Staging verification` workflow，測試程式與報告不輸出值。
-- Supabase Auth custom Gmail SMTP仍保存在hosted設定，但目前公開登入流程為Google-only，不再以magic link作fallback。SMTP地址與app password不進測試輸出或repository。
-
-尚待：public Google OAuth使用一般Google帳號的首次註冊／再次登入／session resume E2E、authenticated Realtime WebSocket snapshot/subscription/resync、sender/recipient不同browser contexts與完整simulator journey。這些完成前不可把hosted control-plane ready升級為integration-ready staging GO。
-
-保護中的前端驗證指令：
-
-```text
-STAGING_BASE_URL=<protected staging origin>
-VERCEL_AUTOMATION_BYPASS_SECRET=<secure runtime secret>
-npm run smoke:staging
-npm run test:e2e:staging
+```sh
+deno check supabase/functions/delivery-intent/index.ts supabase/functions/pickup/index.ts supabase/functions/robot-api/index.ts
+deno test supabase/functions/_shared/supabase-env_test.ts supabase/functions/robot-api/contract_test.ts
 ```
 
-`test:e2e:staging`只驗證health、production-shaped shell、專案標誌、auth capability gate與demo isolation；不把demo八步流程誤跑到production-shaped環境。
+[錯誤回報測試](../tests/unit/edge-error-surfacing.test.js)要求登入後的投遞操作保留伺服器回傳的 `error.code` 與 `requestId`。傳輸失敗、非 JSON、缺少代碼或缺少 `retryable` 時才使用備援錯誤。公開取件頁對外統一顯示通用訊息，避免透露取件資訊是否正確。
 
-## Physical acceptance
+## 線上環境
 
-Automated suites全綠不允許 moving robot。先做supervised no-cargo route validation：單段、八方向、disconnect、late ACK、duplicate/expired command、off-route、cancel/safe-stop。置物艙與custody capability完成後，才另做inert payload、door failure、return與custody recovery。
+| 目標 | 執行方式 | 通過代表什麼 |
+| --- | --- | --- |
+| 公開展示 | 將 `PRODUCTION_BASE_URL` 設為公開展示網址，執行 `npm run smoke:production` | `/health.json` 回應正常。另依[展示指南](DEMO.md)驗證實際操作 |
+| 受保護的連線測試 | 手動執行 [Staging verification](../.github/workflows/staging-verification.yml) | `npm run smoke:staging` 與 `npm run test:e2e:staging` 檢查健康狀態、登入前畫面、品牌及展示隔離 |
 
-## Edge Function 錯誤回報
+本機重跑連線測試須安全注入 `STAGING_BASE_URL` 與 `VERCEL_AUTOMATION_BYPASS_SECRET`。請依[部署手冊](DEPLOYMENT.md)管理權限。測試不會啟動展示伺服器，也不執行真實登入、派車或取件。
 
-`ProductionAdapter` 必須把 Edge Function 回傳的 `error.code` 原樣呈現，不得收斂成單一代碼。
-`tests/unit/edge-error-surfacing.test.js` 涵蓋成功還原（含 `requestId`）與四種退回原因：
-傳輸層失敗、回應非 JSON、envelope 缺少 code、envelope 未帶 `retryable`。
+### 連線版尚需人工驗收
 
-公開的 `pickup` 端點例外：它本身就刻意把所有失敗收斂成 `PICKUP_CREDENTIAL_INVALID`，
-避免未認證的呼叫者藉錯誤差異試探取件碼，因此前端維持通用訊息。
+- [ ] 一般 Google 帳號首次登入、再次登入及恢復工作階段。切換帳號後看不到前一人的資料。
+- [ ] 兩個獨立瀏覽器分別操作寄件與取件，以模擬器完成全程。
+- [ ] 登入後訂閱私人頻道，斷線重連後對照快照並驗證版本去重。
+- [ ] 確認測試資料庫版本，再補跑該版本的完整 pgTAP。
+
+## 實車驗收
+
+自動化測試通過後仍須符合[實車啟用條件](ROBOT_INTEGRATION_V2.md#實車啟用條件)。第一輪只在有人監督下空載測試，涵蓋單段、八方向、斷線、延遲回覆、重複與逾期命令、偏離及取消。置物艙和保管程序另行核准後，才驗證惰性載荷、艙門失敗、返程與交還。
+
+---
+
+[驗證進度](IMPLEMENTATION_STATUS.md)　·　[部署與回復](DEPLOYMENT.md)　·　[異常處理](RUNBOOKS.md)
