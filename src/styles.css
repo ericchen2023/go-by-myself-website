@@ -240,8 +240,16 @@ h2 { font-size: clamp(1.4rem, 2.5vw, 2.1rem); }
   margin: 0 0 28px; color: #d6ebe1; line-height: 1.75;
   font-size: clamp(1rem, 1.45vw, 1.22rem); letter-spacing: .025em;
 }
+.hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
 .hero-cta { min-height: 58px; padding: 10px 12px 10px 25px; gap: 34px; font-size: 1.06rem; letter-spacing: .04em; }
 .hero-cta .icon { width: 36px; height: 36px; padding: 6px; border-radius: 50%; color: var(--lime); background: var(--pine-dark); }
+.film-trigger { padding: 6px 0; color: var(--white); background: transparent; }
+.film-trigger span { color: var(--mint); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.film-trigger .icon, .film-play .icon {
+  width: 36px; height: 36px; padding: 7px; border: 1px solid #8fbfab; border-radius: 50%; fill: currentColor;
+}
+.film-trigger:hover { color: var(--lime); }
+.film-trigger:hover .icon { border-color: currentColor; }
 .hero-map-shell { position: relative; min-width: 0; }
 .preview-heading, .preview-controls, .preview-heading strong, .site-name {
   display: flex; align-items: center; gap: 10px;
@@ -301,6 +309,50 @@ h2 { font-size: clamp(1.4rem, 2.5vw, 2.1rem); }
 .hero-guide a { min-height: 44px; color: var(--mint); text-decoration: none; font-size: .92rem; }
 .hero-guide a .icon { transition: translate var(--motion-ui) var(--ease-out); }
 .hero-guide a:hover .icon { translate: 0 3px; }
+
+.film {
+  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+  gap: 22px clamp(32px, 5vw, 80px); padding: 64px var(--gutter);
+  border-block: 1px solid var(--line); background: var(--paper);
+}
+.film-intro { grid-column: 2; align-self: end; }
+.film-label {
+  display: flex; align-items: center; gap: 9px;
+  color: var(--pine); font-size: .9rem; font-weight: 750; letter-spacing: .09em;
+}
+.film-intro h2 { margin: 12px 0; font-size: clamp(1.65rem, 2.45vw, 2.15rem); line-height: 1.35; }
+.film-intro p { color: var(--ink-soft); margin: 0; }
+.film-player { grid-area: 1 / 1 / span 2; align-self: center; }
+.film-screen { overflow: hidden; aspect-ratio: 16/9; border-radius: 14px; background: var(--pine-dark); }
+.film-screen :focus-visible { outline-offset: -5px; outline-color: var(--lime); }
+.film-screen video, .film-cover, .film-cover img { display: block; width: 100%; height: 100%; }
+.film-cover { position: relative; padding: 0; border: 0; background: none; color: var(--white); }
+.film-cover img { transition: transform 480ms var(--ease-out); }
+.film-cover:hover img { transform: scale(1.025); }
+.film-play, .film-duration {
+  position: absolute; bottom: 8%; display: inline-flex; align-items: center;
+  font-family: var(--font-display); font-weight: 750; line-height: 1.2;
+}
+.film-play { left: 6%; gap: 12px; font-size: clamp(1rem, 1.5vw, 1.25rem); }
+.film-play .icon {
+  width: 2.75em; height: 2.75em; padding: .7em;
+  color: var(--pine-dark); background: var(--lime); border: 0;
+}
+.film-cover:hover .film-play .icon { background: var(--white); }
+.film-duration { right: 5%; padding: 5px 10px; border-radius: 5px; background: var(--ink-strong); font-size: .9rem; }
+.film-notice { margin: 10px 0 0; }
+.film-notice:empty { display: none; }
+.film-chapters { align-self: start; border-bottom: 1px solid var(--line); }
+.film-chapters button {
+  display: flex; align-items: center; gap: 16px; padding: 12px 4px;
+  width: 100%; min-height: 52px; border: 0; border-top: 1px solid var(--line);
+  text-align: left; font-weight: 650; background: none; color: var(--ink);
+}
+.film-chapters span { font: 750 .91rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--route); }
+.film-chapters .icon { margin-left: auto; color: var(--pine); width: 18px; }
+.film-chapters button:hover, .film-chapters [aria-current] { background: #e1ede4; color: var(--pine); }
+.film-chapters [aria-current] .icon { fill: currentColor; }
+.film-chapters [aria-current] { box-shadow: inset 4px 0 var(--pine); padding-left: 14px; }
 
 .home-access {
   display: grid; grid-template-columns: 1fr 1fr; padding: 64px var(--gutter);
@@ -903,6 +955,9 @@ progress::-moz-progress-bar { background: var(--coral); }
 
 
 @media (max-width: 1100px) {
+  .hero-actions { column-gap: 14px; }
+  .hero-cta { padding-left: 16px; gap: 16px; }
+  .film-trigger { gap: 7px; }
   .status-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 34px; }
   .stepper-full { display: none; }
   .stepper-compact {
@@ -917,6 +972,9 @@ progress::-moz-progress-bar { background: var(--coral); }
 }
 
 @media (max-width: 900px) {
+  .hero-actions { justify-content: center; }
+  .film { grid-template-columns: minmax(0, 680px); justify-content: center; padding-block: 40px; gap: 20px; }
+  .film-intro, .film-player { grid-area: auto; }
   .site-header { grid-template-columns: 1fr auto; gap: 0 12px; }
   .site-nav { grid-column: 2; gap: 14px; }
   .mode-banner, .project-banner {
@@ -1072,6 +1130,10 @@ progress::-moz-progress-bar { background: var(--coral); }
 }
 
 @media (max-width: 390px) {
+  .film-trigger span { display: none; }
+  .hero-cta { gap: 9px; padding-inline: 12px 7px; font-size: .96rem; }
+  .film-trigger { font-size: .94rem; }
+  .film-trigger .icon { width: 30px; height: 30px; padding: 5px; }
   .compact-destination-layout .location-copy strong { font-size: .91rem; }
   .compact-destination-layout .option-indicator { width: 16px; height: 16px; }
   .compact-destination-layout .is-disabled .option-indicator { height: 2px; }
@@ -1118,7 +1180,7 @@ progress::-moz-progress-bar { background: var(--coral); }
   .hero-title-en .wordmark-myself { animation-delay: 150ms; }
   .hero-title-en .wordmark-arrow { animation-delay: 270ms; }
   .hero-title-en .wordmark::after { animation: mark 320ms var(--ease-out) 420ms backwards; }
-  .hero-copy .lead, .hero-cta { animation: enter 430ms var(--ease-out) 225ms backwards; }
+  .hero-copy .lead, .hero-actions { animation: enter 430ms var(--ease-out) 225ms backwards; }
   .route-preview::before { animation: rover-approach 900ms var(--ease-out) backwards; }
   .route-preview .map-landmark, .route-preview .map-station-labels { animation: clarify 440ms var(--ease-out) backwards; }
   .route-preview .preview-stop, .map-stop.is-selected .stop-dot { transform-box: fill-box; transform-origin: center; }
