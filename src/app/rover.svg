@@ -29,7 +29,10 @@
   <path class="flag" d="M106 24C81 12 65 42 39 30l9 14-9 18c23 10 47-20 67-8Z" fill="#ff6b4a"/>
   <path d="M106 24V54l-12 1V23Z" fill="#ed5033"/>
   <circle cx="107" cy="20" r="4.8" fill="#ffe9ca"/>
-  <g transform="translate(330 248) skewY(-20) scale(-1 1)"><use href="#tire"/></g>
+  <g id="far-wheels" transform="translate(134 -43)">
+    <use href="#tire" transform="translate(94 239) skewY(20) scale(1.08)"/>
+    <use href="#tire" transform="translate(193 275) skewY(20) scale(1.08)"/>
+  </g>
   <path d="M81 215v-46l148 49 133-49v63l-130 55Z" fill="#061f1c"/>
   <path d="M73 113q0-12 14-17l108-39q11-4 24-1l136 48q14 5 14 19v91q0 17-15 23l-106 44q-13 6-28 1L89 233q-16-6-16-20Z" fill="#097559"/>
   <path d="M232 155 369 111v103q0 17-15 23l-106 44q-9 4-16 4Z" fill="#139772"/>
@@ -70,8 +73,10 @@
     <rect x="53" y="6" width="24" height="9" rx="4" fill="#07352e"/>
     <circle cx="65" cy="10" r="3" fill="#ff6b4a"/>
   </g>
-  <path d="m83 217 72 27 44 18" stroke="#032822" stroke-width="44" stroke-linecap="round"/>
-  <g transform="translate(85 231) skewY(20)"><use href="#tire"/></g>
-  <g transform="translate(139 251) skewY(20)"><use href="#tire"/></g>
-  <g transform="translate(193 271) skewY(20)"><use href="#tire"/></g>
+  <path d="M81 218l132 48v19l-132-48Z" fill="#032822"/>
+  <path d="M118 235l47 17" stroke="#82ae9e" stroke-width="4" stroke-linecap="round"/>
+  <g id="near-wheels">
+    <use href="#tire" transform="translate(94 239) skewY(20) scale(1.08)"/>
+    <use href="#tire" transform="translate(193 275) skewY(20) scale(1.08)"/>
+  </g>
 </svg>

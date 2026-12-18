@@ -307,13 +307,13 @@ function vehicleTransform(heading) {
   return `rotate(${heading})`;
 }
 
-// A top-down version of the six-wheel rover. Its lights face the travel direction.
+// Two axles, with the lights facing the direction of travel.
 function roverGlyph() {
   const rover = svgElement('g', { class: 'rover-glyph' });
   rover.append(svgElement('circle', { class: 'vehicle-halo', r: 35 }));
-  for (const x of [-22, -6, 10]) {
-    for (const y of [-23, 15]) {
-      rover.append(svgElement('rect', { class: 'vehicle-wheel', x, y, width: 12, height: 8, rx: 3 }));
+  for (const x of [-23, 8]) {
+    for (const y of [-24, 14]) {
+      rover.append(svgElement('rect', { class: 'vehicle-wheel', x, y, width: 15, height: 10, rx: 3 }));
     }
   }
   rover.append(

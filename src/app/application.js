@@ -1,4 +1,4 @@
-import { el, liveRegion, projectMark } from './dom.js';
+import { el, liveRegion, PROJECT_NAME, projectMark } from './dom.js';
 import { icon } from './icon.js';
 import { authPanel, homeScreen } from './home.js';
 import {
@@ -52,6 +52,13 @@ function preferredSite() {
   } catch { return null; }
 }
 
+/** @param {string} path */
+function pickupRefFromPath(path) {
+  const match = /^\/pickup\/([^/]+)\/?$/.exec(path);
+  if (!match) return '';
+  try { return decodeURIComponent(match[1]); } catch { return ''; }
+}
+
 export class Application {
   /** @param {HTMLElement} root @param {any} adapter */
   constructor(root, adapter) {
@@ -75,13 +82,14 @@ export class Application {
     /** 已經取過內容的那一筆，避免同一頁重複去拿。 */
     this.loadedPickupRef = '';
     /** 還沒查完之前不要說「找不到」—— 那是還沒有答案，不是答案是沒有。 */
-    this.pickupContextLoading = this.route.startsWith('/pickup/');
+    this.pickupContextLoading = Boolean(pickupRefFromPath(this.route));
     this.unsubscribe = adapter.subscribe((state) => {
       this.state = state;
       this.render();
     });
     window.addEventListener('popstate', () => {
       this.route = window.location.pathname;
+      if (this.route === '/') this.siteId = preferredSite();
       this.render();
       void this.#enterRoute();
     });
@@ -105,7 +113,7 @@ export class Application {
    */
   async #enterRoute() {
     if (this.route.startsWith('/pickup/') && typeof this.adapter.loadPickupContext === 'function') {
-      const publicRef = decodeURIComponent(this.route.split('/').pop() ?? '');
+      const publicRef = pickupRefFromPath(this.route);
       if (publicRef && publicRef !== this.loadedPickupRef) {
         this.loadedPickupRef = publicRef;
         this.pickupContextLoading = true;
@@ -177,10 +185,11 @@ export class Application {
   }
 
   render() {
-    const isRecipient = this.route.startsWith('/pickup/');
-    document.title = isRecipient ? '安全取件｜Go by myself' : 'Go by myself｜自走車投遞';
-    if (isRecipient) {
-      this.root.replaceChildren(this.#recipientPage());
+    const pickupRef = pickupRefFromPath(this.route);
+    const isPickup = this.route === '/pickup' || this.route.startsWith('/pickup/');
+    document.title = isPickup ? `安全取件｜${PROJECT_NAME}` : `${PROJECT_NAME}｜自走車投遞`;
+    if (pickupRef) {
+      this.root.replaceChildren(this.#recipientPage(pickupRef));
       return;
     }
 
@@ -207,7 +216,7 @@ export class Application {
     else if (this.route === '/operator/route-validation') content = this.#routeValidationPage();
     // 取件不需要帳號，所以這一條必須排在 session 檢查前面 —— 否則沒登入的
     // 收件人一按「我要取件」就被彈回首頁，而那正是他唯一該走的入口。
-    else if (this.route === '/pickup') content = this.#pickupEntryPage();
+    else if (isPickup) content = this.#pickupEntryPage();
     else if (!this.state.session || this.route === '/') content = homeScreen(this.#homeOptions());
     else if (this.route.startsWith('/delivery')) content = this.#deliveryPage();
     else content = this.#notFound();
@@ -240,7 +249,12 @@ export class Application {
       homeModeCopy,
       sites: sitesWithService(this.state.servicePairs),
       siteId: this.siteId ?? siteOfCode(this.state.draft?.pickupCode) ?? DEFAULT_SITE_ID,
-      selectSite: (id) => this.#rememberSite(id),
+      selectSite: (id) => {
+        this.#rememberSite(id);
+        const url = new URL(window.location.href);
+        url.searchParams.set('site', id);
+        window.history.replaceState(window.history.state, '', url);
+      },
       resume: this.state.session ? () => this.navigate(this.state.delivery ? '/delivery/current' : '/delivery/new') : undefined,
       authTab: this.authTab,
       recoveryOpen: this.recoveryOpen,
@@ -671,24 +685,25 @@ export class Application {
   #statusActions(delivery) {
     const status = delivery.status;
     const doorless = this.state.vehicle?.hasCompartment === false;
-    const action = el('section', { className: 'status-actions', 'aria-label': '目前可執行動作' });
+    // Some controls only exist in one build. Let el() omit absent children.
+    const actions = [];
     if (status === 'confirmed') {
-      action.append(
+      actions.push(
         el('p', {}, dispatchIntro),
         el('button', { className: 'button button--primary', type: 'button', disabled: this.busy, onclick: () => void this.#run(() => this.adapter.startDispatch()) }, icon('robot'), '呼叫車輛')
       );
     } else if (status === 'dispatching') {
-      action.append(el('div', { className: 'pending-row', role: 'status' }, el('span', { className: 'spinner', 'aria-hidden': 'true' }), '派車命令已接受，等待車輛完成抵達。'));
+      actions.push(el('div', { className: 'pending-row', role: 'status' }, el('span', { className: 'spinner', 'aria-hidden': 'true' }), '已派車，請等候車輛抵達放件站。'));
     } else if (status === 'arrived_pickup') {
       const compartment = compartmentRequest(this.state.command);
-      action.append(el('p', {}, doorless
+      actions.push(el('p', {}, doorless
         ? '請先核對車輛 GBM-01 與站點。這台車沒有艙門，按下後會直接開放放件。'
         : '請先核對車輛 GBM-01 與站點，再要求開啟置物艙。'));
       if (compartment.phase === 'refused') {
         // 車輛已經拒絕過。把理由說出來，並且不再把按鈕重新打開。
-        action.append(el('p', { className: 'notice notice--warning', role: 'alert' }, compartment.message));
+        actions.push(el('p', { className: 'notice notice--warning', role: 'alert' }, compartment.message));
       } else {
-        action.append(el('button', {
+        actions.push(el('button', {
           className: 'button button--primary',
           type: 'button',
           disabled: this.busy || compartment.phase === 'waiting',
@@ -698,7 +713,7 @@ export class Application {
       }
     } else if (status === 'compartment_open_for_sender') {
       // 這台車是開放式載台，沒有艙門可關。照著關門的指示走只會讓人找不到艙門。
-      action.append(
+      actions.push(
         doorless
           ? el('ol', { className: 'instruction-list' },
             el('li', {}, '將小型物品平穩放入車上的置物區。'),
@@ -719,17 +734,17 @@ export class Application {
         }, icon('check'), doorless ? '確認放妥，準備出發' : loadButtonLabel(this.state.scenario))
       );
     } else if (status === 'loaded') {
-      action.append(el('div', { className: 'pending-row', role: 'status' }, el('span', { className: 'spinner', 'aria-hidden': 'true' }), '已收到放件確認，正在檢查出發條件。'));
+      actions.push(el('div', { className: 'pending-row', role: 'status' }, el('span', { className: 'spinner', 'aria-hidden': 'true' }), '已收到放件確認，正在檢查出發條件。'));
     } else if (status === 'in_transit') {
-      action.append(el('p', {}, '車輛正在前往收件站。收到可靠位置後，地圖會自動更新。'));
+      actions.push(el('p', {}, '車輛正在前往收件站。收到可靠位置後，地圖會自動更新。'));
     } else if (['arrived_dropoff', 'awaiting_recipient'].includes(status)) {
       // 取件碼是收件人的鑰匙，寄件人只看得到它寄出去了沒。
       const notice = recipientNotice(this.state.notification, status);
-      action.append(el('p', { role: 'status' }, notice.canReveal && !this.adapter.issuePickupCode
+      actions.push(el('p', { role: 'status' }, notice.canReveal && !this.adapter.issuePickupCode
         ? '通知服務未設定，請使用下方取件碼。' : notice.message));
       if (notice.canReveal) {
         // 明碼只在剛產生的那一次回來過；重整之後就不在了，伺服器只留 digest。
-        action.append(
+        actions.push(
           this.state.pickupCode
             ? el('div', { className: 'pickup-code-reveal', role: 'status' },
               el('span', {}, '取件碼'),
@@ -748,24 +763,26 @@ export class Application {
         // 取件是收件人的事，寄件人手上不該有一條直接進取件頁的路 —— 那正是
         // 「取件碼不經過寄件人」要擋掉的同一件事。展示模式例外：那裡本來就是
         // 一個人走完兩個角色，收起連結只會讓展示斷在半路。
-        action.append(recipientHandoff(delivery.publicRef));
+        actions.push(recipientHandoff(delivery.publicRef));
       }
     } else if (status === 'compartment_open_for_recipient') {
-      action.append(
+      actions.push(
         el('p', {}, doorless ? '收件人已通過驗證，正在等待取件確認。' : '收件艙已開啟，請等待收件人取出物品並關好艙門。'),
         recipientHandoff(delivery.publicRef, { compact: true })
       );
     } else if (status === 'picked_up') {
-      action.append(el('div', { className: 'pending-row', role: 'status' }, el('span', { className: 'spinner', 'aria-hidden': 'true' }), '已收到取件資訊，正在完成最後確認。'));
+      actions.push(el('div', { className: 'pending-row', role: 'status' }, el('span', { className: 'spinner', 'aria-hidden': 'true' }), '已收到取件資訊，正在完成最後確認。'));
     } else if (status === 'completed') {
-      action.append(this.#completionPanel(delivery));
+      actions.push(this.#completionPanel(delivery));
     } else if (['cancel_requested', 'returning_to_base'].includes(status)) {
-      action.append(el('div', { className: 'alert alert--warning', role: 'status' }, status === 'cancel_requested' ? '取消要求已收到，但尚未完成。系統正在決定安全處置。' : '車輛正在返回安全位置；物品保管責任確認後才會顯示已取消。'));
+      actions.push(el('div', { className: 'alert alert--warning', role: 'status' }, status === 'cancel_requested' ? '取消要求已收到，但尚未完成。系統正在決定安全處置。' : '車輛正在返回安全位置；物品保管責任確認後才會顯示已取消。'));
     } else if (status === 'cancelled') {
-      action.append(el('p', {}, cancelledCopy), this.#newDeliveryButton());
+      actions.push(el('p', {}, cancelledCopy), this.#newDeliveryButton());
     } else if (status === 'delivery_failed') {
-      action.append(
-        el('div', { className: 'alert alert--danger' }, '投遞無法繼續。請保持物品與艙門原狀，等待現場人員協助。'),
+      actions.push(
+        el('div', { className: 'alert alert--danger' }, doorless
+          ? '投遞無法繼續。請保持物品原狀，等待現場人員協助。'
+          : '投遞無法繼續。請保持物品與艙門原狀，等待現場人員協助。'),
         // 這是終態：沒有按鈕的話，寄件人就停在一則公告前面，什麼都做不了。
         this.#newDeliveryButton()
       );
@@ -773,13 +790,13 @@ export class Application {
 
     const cancelStatuses = ['confirmed', 'dispatching', 'arrived_pickup', 'compartment_open_for_sender', 'loaded', 'in_transit'];
     if (cancelStatuses.includes(status)) {
-      action.append(el('button', {
+      actions.push(el('button', {
         className: 'button button--danger-ghost',
         type: 'button',
         onclick: () => void this.#run(() => this.adapter.requestCancel())
       }, ['loaded', 'in_transit'].includes(status) ? '提出取消要求' : '取消本次投遞'));
     }
-    return action;
+    return el('section', { className: 'status-actions', 'aria-label': '目前可執行動作' }, ...actions);
   }
 
   /** @param {any} delivery */
@@ -812,13 +829,13 @@ export class Application {
     }, icon('box'), '再次投遞');
   }
 
-  #recipientPage() {
-    const publicRef = decodeURIComponent(this.route.split('/').pop() ?? '');
+  /** @param {string} publicRef */
+  #recipientPage(publicRef) {
     const delivery = this.state.delivery;
     const safeMatch = delivery && delivery.publicRef === publicRef;
     const dropoff = safeMatch ? locationByCode(delivery.dropoffCode) : null;
     const header = el('header', { className: 'recipient-header' },
-      el('a', { className: 'brand-link', href: '/' }, projectMark(), el('span', { className: 'brand-copy' }, el('strong', {}, '安全取件'), el('small', {}, 'Go by myself 學生專題'))),
+      el('a', { className: 'brand-link', href: '/' }, projectMark(), el('span', { className: 'brand-copy' }, el('strong', {}, '安全取件'), el('small', {}, `${PROJECT_NAME} 學生專題`))),
       recipientBadge()
     );
     if (!safeMatch) {
@@ -829,6 +846,9 @@ export class Application {
           el('span', { className: 'spinner spinner--large', 'aria-hidden': 'true' }),
           el('h1', {}, '正在讀取取件資訊'))
         : emptyState('找不到可用的取件資訊', '連結可能無效、已過期或尚未準備。為保護隱私，系統不提供更多識別資訊。');
+      if (!this.pickupContextLoading) {
+        body.append(el('a', { className: 'button button--secondary', href: '/pickup' }, icon('key'), '改用取件代號'));
+      }
       return el('div', { className: 'recipient-shell' }, header, el('main', { id: 'main-content', className: 'recipient-main' }, body), siteFooter());
     }
 
@@ -903,6 +923,7 @@ export class Application {
 
   /** 沒有連結的收件人從這裡進來：輸入信上的取件代號。 */
   #pickupEntryPage() {
+    const feedback = el('p', { id: 'pickup-ref-error', className: 'field-error', role: 'alert', hidden: true });
     const form = el('form', { className: 'pickup-ref-form', novalidate: true },
       el('p', { className: 'eyebrow' }, icon('mail'), '免登入取件'),
       el('h1', {}, '輸入取件代號'),
@@ -919,16 +940,31 @@ export class Application {
           autocomplete: 'off',
           spellcheck: 'false',
           maxlength: '12',
-          'aria-describedby': 'pickup-ref-help'
+          required: true,
+          'aria-describedby': 'pickup-ref-help pickup-ref-error',
+          oninput: (event) => {
+            event.currentTarget.removeAttribute('aria-invalid');
+            feedback.hidden = true;
+            feedback.textContent = '';
+          }
         }),
-        el('p', { id: 'pickup-ref-help', className: 'field-help' }, '可直接貼上代號，空白與連字號會自動略過。')
+        el('p', { id: 'pickup-ref-help', className: 'field-help' }, '可直接貼上代號，空白與連字號會自動略過。'),
+        feedback
       ),
       el('button', { className: 'button button--primary button--full', type: 'submit', disabled: this.busy }, this.busy ? '查詢中…' : '前往取件', icon('arrow')),
       el('a', { className: 'text-button', href: '/', onclick: (event) => { event.preventDefault(); this.navigate('/'); } }, icon('back'), '返回首頁')
     );
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const value = String(new FormData(form).get('pickupRef') ?? '');
+      const input = form.querySelector('input');
+      const value = input.value;
+      if (!/^[a-z0-9]{6}$/i.test(value.replace(/[\s-]/g, ''))) {
+        feedback.hidden = false;
+        feedback.textContent = '請輸入通知信中的 6 位英數代號。';
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
       void this.#run(async () => {
         const publicRef = await this.adapter.resolvePickupRef(value);
         if (publicRef) this.navigate(`/pickup/${encodeURIComponent(publicRef)}`);

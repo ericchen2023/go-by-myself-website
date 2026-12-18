@@ -77,6 +77,25 @@ const gates = [
   { fromStopCode: 'SIDE_GATE', toStopCode: 'MAIN_GATE' }
 ];
 
+test.each(['compartment_open_for_sender', 'awaiting_recipient', 'compartment_open_for_recipient', 'cancelled', 'delivery_failed'])(
+  'production sender view omits absent controls, door instructions and demo text for %s',
+  (status) => {
+    window.history.replaceState({}, '', '/delivery/current');
+    const adapter = new ProductionAdapter();
+    adapter.state.session = { id: 'sender' };
+    adapter.state.vehicle = { hasCompartment: false };
+    adapter.state.telemetry.connectivity = 'online';
+    adapter.state.delivery = { id: 'delivery', status, pickupCode: 'MAIN_GATE', dropoffCode: 'SIDE_GATE' };
+    const root = document.createElement('div');
+    new Application(root, adapter).render();
+    const view = root.querySelector('.status-primary');
+    expect(view.textContent).not.toMatch(/null|undefined|展示|艙門|關門|DEMO 4826/);
+    expect(view.querySelector('a[href^="/pickup/"]')).toBeNull();
+    if (status === 'awaiting_recipient') expect(view.textContent).toContain('改用人工轉交');
+    if (status === 'compartment_open_for_sender') expect(view.textContent).toContain('確認放妥，準備出發');
+  }
+);
+
 test('production keeps the selected venue through a new page load without using a guest session', () => {
   const adapter = new ProductionAdapter();
   adapter.state.servicePairs = [...gates, { fromStopCode: 'LIBRARY', toStopCode: 'ADMIN' }];

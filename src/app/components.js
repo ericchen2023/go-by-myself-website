@@ -1,4 +1,4 @@
-import { el, projectMark } from './dom.js';
+import { el, PROJECT_NAME, projectMark } from './dom.js';
 import { icon } from './icon.js';
 import { locationsForSite } from '../map/route-graph.js';
 import { STEP_NAMES, deliveryStatusCopy } from '../domain/presentation.js';
@@ -31,13 +31,13 @@ export function siteHeader(options) {
       el('a', { className: 'brand-link', href: '/', onclick: (event) => { event.preventDefault(); options.navigate('/'); } },
         projectMark(),
         el('span', { className: 'brand-copy' },
-          el('strong', {}, 'Go by myself'),
+          el('strong', {}, PROJECT_NAME),
           el('small', {}, '自走車投遞 · 學生專題')
         )
       ),
       el('nav', { className: 'site-nav', 'aria-label': '主要導覽' },
         !options.session ? el('a', { href: '/pickup', onclick: (event) => { event.preventDefault(); options.navigate('/pickup'); } }, icon('pickup'), '我要取件') : null,
-        options.hasDelivery ? el('a', { href: '/delivery/current', onclick: (event) => { event.preventDefault(); options.navigate('/delivery/current'); } }, icon('route'), '目前投遞') : null,
+        options.hasDelivery ? el('a', { href: '/delivery/current', onclick: (event) => { event.preventDefault(); options.navigate('/delivery/current'); } }, icon('route'), el('span', { className: 'delivery-nav-label' }, '目前投遞')) : null,
         options.session?.roles?.includes('operator') ? el('a', { href: '/operator/route-validation', onclick: (event) => { event.preventDefault(); options.navigate('/operator/route-validation'); } }, icon('map'), '路線驗證') : null,
         el('a', { href: '/support', onclick: (event) => { event.preventDefault(); options.navigate('/support'); } }, icon('help'), el('span', { className: 'nav-label' }, '協助')),
         options.session ? el('button', { className: 'button button--ghost button--small', type: 'button', onclick: options.onSignOut }, icon('logout'), el('span', { className: 'nav-label' }, '登出')) : null
@@ -50,7 +50,7 @@ export function siteHeader(options) {
 export function siteFooter() {
   return el('footer', { className: 'site-footer' },
     el('div', { className: 'site-footer__inner' },
-      el('p', {}, el('strong', {}, 'Go by myself'), '學生專題，非官方服務'),
+      el('p', {}, el('strong', {}, PROJECT_NAME), '學生專題，非官方服務'),
       el('nav', { 'aria-label': '頁尾導覽' },
         el('a', { href: '/privacy' }, '隱私說明'),
         el('a', { href: '/support' }, '協助與專案狀態')

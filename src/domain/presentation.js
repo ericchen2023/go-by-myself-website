@@ -94,7 +94,7 @@ export function deliveryStatusCopy(status, overlay = {}, doorless = false) {
       // 數字自己一個欄位，不要埋在句子裡 —— 那是這一頁最常被看的兩個值。
       metrics: {
         progressPercent: travelled,
-        progressLabel: `行程進度（至${destination}）`,
+        progressLabel: `到${destination}的進度`,
         eta,
         etaLabel: '預計抵達'
       },
@@ -118,7 +118,7 @@ export function deliveryStatusCopy(status, overlay = {}, doorless = false) {
     completed: ['投遞完成', '物品已由收件人取走', '取件驗證、開艙、取物與關門證據皆已完成。'],
     cancel_requested: ['取消要求處理中', '尚未取消完成', '車輛與物品保管狀態確認前，不會顯示取消成功。'],
     returning_to_base: ['安全處理中', '車輛正在返回安全位置', '物品保管責任完成交接後，取消才會成立。'],
-    cancelled: ['投遞已取消', '安全處理已完成', '本次投遞不會繼續；展示資料可安全重置。'],
+    cancelled: ['投遞已取消', '本次投遞已結束', '如需重新寄件，請選擇「再次投遞」。'],
     delivery_failed: ['需要協助', '投遞無法繼續', '系統保留狀態與保管紀錄，請由操作人員接手。']
   };
   if (doorless) {

@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { el, PROJECT_NAME } from './dom.js';
 import { icon } from './icon.js';
 import { errorBanner, sitePicker } from './components.js';
 import { SITES, locationsForSite } from '../map/route-graph.js';
@@ -116,7 +116,7 @@ export function homeScreen(options) {
       el('div', { className: 'hero-copy' },
         el('h1', { id: 'home-title' },
           el('span', { className: 'hero-title-zh' }, '自走車定點投遞'),
-          el('span', { className: 'hero-title-en' }, 'Go by ', el('span', {}, 'myself'))
+          el('span', { className: 'hero-title-en' }, PROJECT_NAME)
         ),
         el('p', { className: 'lead' }, '選擇場地與站點，讓自走車幫你送件。', el('br'), '沿途追蹤進度，到站憑碼取件。'),
         options.resume ? el('button', { className: 'button button--signal hero-cta', type: 'button', onclick: options.resume }, '繼續投遞', icon('arrow'))

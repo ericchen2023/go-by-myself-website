@@ -32,6 +32,8 @@ export function el(tag, attributes = {}, ...children) {
   return /** @type {HTMLElementTagNameMap[K]} */ (node);
 }
 
+export const PROJECT_NAME = 'GoByMyself';
+
 export function projectMark() {
   return el('img', { className: 'project-mark', alt: '', width: 40, height: 40, src: '/mark.svg' });
 }

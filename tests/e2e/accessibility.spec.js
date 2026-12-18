@@ -21,10 +21,16 @@ test('keyboard can select a map stop and continue', async ({ page }) => {
 });
 
 test('page has no horizontal overflow at required narrow widths', async ({ page }) => {
-  for (const width of [320, 375, 390, 768]) {
+  for (const width of [320, 375, 390, 768, 901, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     const dimensions = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
     expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+    const fits = await page.locator('.hero-title-en').evaluate(async (title) => {
+      await document.fonts.ready;
+      return title.scrollWidth <= title.clientWidth + 1
+        && title.clientHeight <= Number.parseFloat(getComputedStyle(title).lineHeight) + 1;
+    });
+    expect(fits).toBe(true);
   }
 });

@@ -1,5 +1,23 @@
 import { expect, test } from '@playwright/test';
 
+test('an empty pickup link allows correcting a missing or incomplete reference', async ({ page }) => {
+  await page.goto('/pickup/');
+  const code = page.locator('#pickup-ref');
+  const submit = page.getByRole('button', { name: '前往取件' });
+  for (const invalid of ['', 'ab-12']) {
+    await code.fill(invalid);
+    await submit.click();
+    await expect(code).toBeFocused();
+    await expect(code).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert')).toContainText('6 位英數代號');
+  }
+  await code.fill('ab - 234c');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await submit.click();
+  await page.getByRole('link', { name: '改用取件代號' }).click();
+  await expect(code).toBeVisible();
+});
+
 test('keyboard access to accounts and pickup does not require signing in', async ({ page }) => {
   await page.goto('/');
   const login = page.getByRole('tab', { name: '登入' });
@@ -53,10 +71,10 @@ test('auth, project mark, station rules, and validation recovery are complete', 
   await expect(page.locator('img[src*="brand/"]')).toHaveCount(0);
   const pageText = (await page.locator('body').innerText()) + (await page.locator('meta[name="description"]').getAttribute('content'));
   expect(pageText).not.toMatch(/NDHU|東華|Dong\s*Hwa/i);
-  // 專案名稱首字大寫：Go by myself。
-  await expect(page.locator('.site-header .brand-copy strong')).toHaveText('Go by myself');
-  expect(pageText).not.toContain('go by myself');
-  await expect(page).toHaveTitle(/^Go by myself｜/);
+  await expect(page.locator('.site-header .brand-copy strong, .hero-title-en, .site-footer strong'))
+    .toHaveText(['GoByMyself', 'GoByMyself', 'GoByMyself']);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /^GoByMyself /);
+  await expect(page).toHaveTitle('GoByMyself｜自走車投遞');
 
   await page.getByRole('tab', { name: '註冊' }).click();
   await expect(page.getByRole('heading', { name: '第一次使用' })).toBeVisible();

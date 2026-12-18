@@ -1,6 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('the selected venue survives a refresh of an exhibition link', async ({ page }) => {
+  await page.goto('/?site=huachuang#main-content');
+  await page.getByRole('button', { name: /校園/ }).click();
+  await expect(page).toHaveURL(/\?site=campus#main-content$/);
+  await page.reload();
+  await expect(page.locator('.route-preview')).toHaveAttribute('data-site', 'campus');
+  await page.getByRole('button', { name: /花創展場/ }).click();
+  await page.reload();
+  await expect(page.locator('.route-preview')).toHaveAttribute('data-site', 'huachuang');
+});
+
 test('venue changes clear stops, preserve typed fields and keep keyboard focus', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -54,6 +65,8 @@ test('Huachuang selection, both legs and recipient handoff share the same venue'
   await expect(page.locator('.map-hint')).toHaveText('花創展場 · 側門 → 大門');
   await expect(page.locator('.journey-motion-path')).toHaveAttribute('data-route-signature', 'edge-main-gate-side-gate:r');
   await expect(page.locator('.vehicle-marker')).toBeVisible();
+  await expect(page.locator('.vehicle-marker .vehicle-wheel')).toHaveCount(4);
+  await expect(page.locator('.site-header .brand-copy strong')).toHaveText('GoByMyself');
   await page.getByRole('button', { name: '開啟置物艙' }).click({ timeout: 12000 });
   await page.getByRole('button', { name: '確認已放入並關門' }).click();
   await expect(page.locator('.map-hint')).toHaveText('花創展場 · 大門 → 側門');

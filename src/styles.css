@@ -118,7 +118,7 @@ h2 { font-size: clamp(1.4rem, 2.5vw, 2.1rem); }
 .brand-link:hover, .site-nav a:hover, .site-nav .button:hover:not(:disabled), .hero-guide a:hover, .map-replay:hover { color: var(--lime); }
 .project-mark { flex: none; width: 39px; height: 39px; }
 .brand-copy { display: grid; gap: 4px; line-height: 1.1; }
-.brand-copy strong { font-family: var(--font-display); font-size: 1.23rem; font-weight: 800; letter-spacing: -.045em; }
+.brand-copy strong { font-family: var(--font-display); font-size: 1.23rem; font-weight: 800; letter-spacing: -.032em; }
 .brand-copy small { color: var(--mint); font-size: .72rem; font-weight: 500; }
 .site-nav { grid-column: 3; gap: 24px; }
 .site-nav a, .site-nav .button {
@@ -195,11 +195,10 @@ h2 { font-size: clamp(1.4rem, 2.5vw, 2.1rem); }
 .hero-copy { padding-bottom: 20px; }
 .home-hero h1 { margin-bottom: 24px; color: var(--white); }
 .hero-title-en {
-  display: block; font: 800 clamp(4.8rem, 8.4vw, 7.4rem)/.94 var(--font-display);
-  letter-spacing: -.058em; word-spacing: .07em;
+  display: block; font: 800 min(6.25vw, 5.1rem)/1.1 var(--font-display);
+  letter-spacing: -.032em; white-space: nowrap;
 }
-.hero-title-en span { display: block; }
-.hero-title-en span::after {
+.hero-title-en::after {
   content: ""; display: inline-block; margin-left: .055em;
   width: .133em; height: .133em; background: var(--lime); border-radius: 50%;
 }
@@ -816,8 +815,7 @@ progress::-moz-progress-bar { background: var(--coral); }
   .home-hero { grid-template-columns: 1fr; gap: 20px; padding-top: 28px; }
   .site-heading { align-items: flex-start; flex-direction: column; gap: 16px; }
   .hero-copy { justify-self: center; padding: 0; text-align: center; }
-  .hero-title-en { font-size: clamp(2.8rem, 13.8vw, 5.7rem); }
-  .hero-title-en span { display: inline; }
+  .hero-title-en { font-size: min(14.4vw, 5.7rem); }
   .hero-title-zh { justify-content: center; font-size: .9rem; margin-bottom: 12px; }
   .hero-title-zh::before { display: none; }
   .hero-copy .lead { margin-bottom: 18px; }
@@ -856,7 +854,7 @@ progress::-moz-progress-bar { background: var(--coral); }
   .site-nav a, .site-nav .button { gap: 6px; padding: 0 3px; font-size: .84rem; }
   .site-nav .button { border: 0; }
   .site-nav .icon { width: 21px; height: 21px; }
-  .site-header .nav-label, .site-header:has(.site-nav > :nth-child(3)) .brand-copy {
+  .site-header .nav-label, .site-header:has(.site-nav > :nth-child(4)) .brand-copy {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .site-footer__inner { flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; }
@@ -958,7 +956,6 @@ progress::-moz-progress-bar { background: var(--coral); }
   .route-choice-summary .text-button .icon, .status-metric-label .icon { display: none; }
   .route-choice-summary__path { gap: 6px; }
   .route-choice-summary__path strong { font-size: .89rem; }
-  .hero-title-en { word-spacing: .04em; }
   .preview-controls { gap: 7px; }
   .preview-controls button { font-size: .77rem; }
   .preview-direction-label { font-size: .76rem; }
@@ -968,10 +965,15 @@ progress::-moz-progress-bar { background: var(--coral); }
   .hero-copy .lead { font-size: .94rem; }
   .hero-steps li + li::before { width: 4vw; margin: 0; }
   .site-nav { gap: 0; }
-  .site-nav a .icon:first-child:not(:only-child):not(:has(+ .nav-label)) { display: none; }
+  .site-nav a .icon:has(+ .delivery-nav-label) { display: none; }
   .segmented-tabs button { padding: 6px 11px; }
   .map-station-label, .route-preview .map-station-label { font-size: 42px; stroke-width: 12px; }
   .pickup-phase--complete { padding: 22px 18px; }
+}
+
+@media (max-width: 359px) {
+  .site-nav a .icon:has(+ .delivery-nav-label) { display: block; }
+  .delivery-nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

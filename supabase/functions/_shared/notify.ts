@@ -53,7 +53,7 @@ async function sendViaBrevo(to: string, recipientName: string, subject: string, 
     method: 'POST',
     headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
-      sender: { email: from, name: Deno.env.get('NOTIFY_FROM_NAME') ?? 'Go by myself 送件服務' },
+      sender: { email: from, name: Deno.env.get('NOTIFY_FROM_NAME') ?? 'GoByMyself 送件服務' },
       to: [{ email: to, name: recipientName || undefined }],
       subject,
       textContent: text

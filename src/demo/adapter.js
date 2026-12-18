@@ -1,6 +1,6 @@
 import { DomainError } from '../domain/errors.js';
 import { applyDeliveryEvent, allowedEvents } from '../domain/state-machine.js';
-import { assertValidDeliveryInput } from '../domain/validation.js';
+import { assertValidDeliveryInput, maskEmail } from '../domain/validation.js';
 import { DEMO_SCENARIO_IDS } from '../domain/scenarios.js';
 import { locationByCode, positionAlongRoute, shortestRoute, stagingOriginFor } from '../map/route-graph.js';
 import { DeterministicClock } from './fake-clock.js';
@@ -359,7 +359,7 @@ export class DemoAdapter {
       notification: {
         state: unconfigured ? 'unconfigured' : 'queued',
         channel: 'email',
-        maskedDestination: unconfigured ? '' : 'n***@example.com'
+        maskedDestination: unconfigured ? '' : maskEmail(this.state.delivery.recipientEmail)
       }
     });
     this.#later(() => {
