@@ -1,6 +1,7 @@
 // All glyphs accompany a text label. Keep the set local to both builds.
 const strokes = {
   arrow: 'M4 12h16m-6-6 6 6-6 6',
+  play: 'M7 4.5 19 12 7 19.5Z',
   back: 'M20 12H4m6-6-6 6 6 6',
   down: 'M12 4v16m-6-6 6 6 6-6',
   chevron: 'm6 9 6 6 6-6',

@@ -1,4 +1,10 @@
+[![GoByMyself 花創展場｜播放 1 分 25 秒的寄件與取件流程影片](docs/assets/film-banner.webp)](https://go-by-myself-website.vercel.app/?site=huachuang#film)
+
 # GoByMyself
+
+**[▶ 觀看流程影片](https://go-by-myself-website.vercel.app/?site=huachuang#film)**　[1080p MP4](https://go-by-myself-website.vercel.app/media/huachuang.mp4) · [繁中字幕](public/media/huachuang.vtt)
+
+跟著 85 秒的花創展示影片，從大門寄出文件，在側門憑碼取件。影片使用模擬車輛，觀看時不需登入，也不會派車。
 
 校園與花創展場的自走車物品投遞學生專題。專案採 shared-core dual-adapter：展示模式與 production-shaped 模式共用狀態機、驗證、路線圖與 UI projection，但在建置時隔離認證、儲存、通知、telemetry 與 robot adapters。
 
