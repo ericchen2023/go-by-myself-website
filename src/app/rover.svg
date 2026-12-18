@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 346" fill="none">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .eyes { transform-box: fill-box; transform-origin: center; animation: blink 2.25s 2 ease-in-out; }
+      .radio { animation: send 1.1s 4 ease-out; }
+      .flag { transform-origin: 106px 30px; animation: wave .9s 5 ease-in-out; }
+    }
+    @keyframes blink { 0%, 52%, 62%, 100% { transform: scaleY(1) } 57% { transform: scaleY(.16) } }
+    @keyframes send { 0%, 100% { opacity: 1 } 50% { opacity: .18 } }
+    @keyframes wave { 0%, 100% { transform: skewY(0deg) } 50% { transform: skewY(-6deg) } }
+  </style>
   <defs>
     <g id="tire">
       <path fill="#021d19" d="M-24 0a24 30 0 0 1 24-30h16a24 30 0 0 1 0 60H0A24 30 0 0 1-24 0"/>
@@ -16,7 +26,7 @@
   <path fill="#001e19" opacity=".5" d="M35 250q-14-6 1-12l143-52 207 70q15 5 1 12l-143 60q-14 6-29 0Z"/>
   <path d="m63 144-41 15m31 3-21 8m27 7-49 18" stroke="#b9d7c6" stroke-linecap="round" stroke-width="3"/>
   <path d="M107 118V20" stroke="#acc9b5" stroke-width="4"/>
-  <path d="M106 24C81 12 65 42 39 30l9 14-9 18c23 10 47-20 67-8Z" fill="#ff6b4a"/>
+  <path class="flag" d="M106 24C81 12 65 42 39 30l9 14-9 18c23 10 47-20 67-8Z" fill="#ff6b4a"/>
   <path d="M106 24V54l-12 1V23Z" fill="#ed5033"/>
   <circle cx="107" cy="20" r="4.8" fill="#ffe9ca"/>
   <g transform="translate(330 248) skewY(-20) scale(-1 1)"><use href="#tire"/></g>
@@ -37,14 +47,14 @@
     <path d="M-29-9a29 11 0 0 0 58 0" stroke="#e3f054" stroke-width="3"/>
     <ellipse cy="-17" rx="12" ry="4" fill="#6c9788"/>
   </g>
-  <path d="M269 76q16 7 21 20m-14-35q27 12 32 33" stroke="#e3f054" stroke-linecap="round" stroke-width="4"/>
+  <path class="radio" d="M269 76q16 7 21 20m-14-35q27 12 32 33" stroke="#e3f054" stroke-linecap="round" stroke-width="4"/>
   <path d="m73 140 144 51q16 6 32 0l120-45v7l-120 46q-16 6-32 0L73 147Z" fill="#e3f054"/>
   <path d="M73 155 216 207v54l-143-53Z" fill="#0c614d"/>
   <g transform="translate(237 164) skewY(-21)">
     <rect x="11" y="28" width="113" height="50" rx="19" fill="#b8e7d6"/>
     <rect x="11" y="26" width="113" height="49" rx="19" fill="#022923"/>
     <path d="M18 46q0-14 14-14h53L52 53H18" fill="#1a4940"/>
-    <path d="M43 45v12m49-12v12" stroke="#e3f054" stroke-linecap="round" stroke-width="9"/>
+    <path class="eyes" d="M43 45v12m49-12v12" stroke="#e3f054" stroke-linecap="round" stroke-width="9"/>
   </g>
   <g transform="translate(85 156) skewY(20)">
     <path d="M0 8h20m-20 6h20M0 20h20m-20 6h20M0 32h20m86-24h20m-20 6h20m-20 6h20m-20 6h20m-20 6h20" stroke="#043a2d" stroke-width="3"/>

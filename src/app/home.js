@@ -1,9 +1,10 @@
 import { el } from './dom.js';
 import { icon } from './icon.js';
-import { errorBanner } from './components.js';
+import { errorBanner, sitePicker } from './components.js';
+import { SITES, locationsForSite } from '../map/route-graph.js';
 import { createRoutePreview } from '../map/map-view.js';
 
-/** @typedef {{homeModeCopy:{divider:string,cta:string,tag:string,intro:string}, authTab: 'login'|'signup', recoveryOpen: boolean, authNotice:string, error: {code:string,message:string,retryable?:boolean}|null, googleDisabled:boolean, googleHelp:string, authAlternative:Node|null, heroAction?:HTMLElement|null, recoveryText:string, setAuthTab: (tab:'login'|'signup')=>void, toggleRecovery:()=>void, google:()=>void, dismissError:()=>void, goToPickup:()=>void}} HomeOptions */
+/** @typedef {{siteId?:string, selectSite?:(site:string)=>void, sites?:typeof SITES, resume?:()=>void, homeModeCopy:{divider:string,cta:string,tag:string,intro:string}, authTab: 'login'|'signup', recoveryOpen: boolean, authNotice:string, error: {code:string,message:string,retryable?:boolean}|null, googleDisabled:boolean, googleHelp:string, authAlternative:Node|null, heroAction?:HTMLElement|null, recoveryText:string, setAuthTab: (tab:'login'|'signup')=>void, toggleRecovery:()=>void, google:()=>void, dismissError:()=>void, goToPickup:()=>void}} HomeOptions */
 
 /** @param {HomeOptions} options */
 export function authPanel(options) {
@@ -66,29 +67,62 @@ export function authPanel(options) {
 }
 
 /** @param {HomeOptions} options */
+function routeShowcase(options) {
+  const sites = options.sites?.length ? options.sites : SITES;
+  const site = sites.find((entry) => entry.id === options.siteId) ?? sites[0];
+  const stops = locationsForSite(site.id);
+  let reverse = false;
+  let preview = createRoutePreview(site.id);
+  const direction = el('span', { className: 'preview-direction-label', 'aria-live': 'polite' });
+  function describe() {
+    const names = [stops[0].name, stops.at(-1).name];
+    direction.textContent = (reverse ? names.reverse() : names).join(' → ');
+  }
+  describe();
+  function play() {
+    const next = createRoutePreview(site.id, reverse);
+    preview.replaceWith(next);
+    preview = next;
+    describe();
+  }
+  const showcase = el('div', { className: 'hero-map-shell' },
+    el('div', { className: 'preview-heading' },
+      sites.length > 1 ? sitePicker(sites, site.id, (id) => {
+        options.selectSite?.(id);
+        showcase.replaceWith(routeShowcase({ ...options, siteId: id }));
+      }, '預覽場地') : el('strong', {}, icon('map'), site.name),
+      el('span', { className: 'preview-note' }, '路線示意')
+    ),
+    preview,
+    el('div', { className: 'hero-map-caption' },
+      direction,
+      el('div', { className: 'preview-controls' },
+        el('button', { className: 'map-reverse', type: 'button', onclick: () => { reverse = !reverse; play(); } },
+          icon('swap'), '反向'),
+        preview.querySelector('animateMotion') ? el('button', {
+          className: 'map-replay', type: 'button', onclick: play
+        }, icon('replay'), '重播路線') : null
+      )
+    )
+  );
+  return showcase;
+}
+
+/** @param {HomeOptions} options */
 export function homeScreen(options) {
   const modeCopy = options.homeModeCopy;
-  const preview = createRoutePreview();
-  const map = preview.querySelector('svg');
   return el('main', { id: 'main-content', className: 'home-main' },
     el('section', { className: 'home-hero', 'aria-labelledby': 'home-title' },
       el('div', { className: 'hero-copy' },
         el('h1', { id: 'home-title' },
-          el('span', { className: 'hero-title-zh' }, '校園自走車投遞網站'),
+          el('span', { className: 'hero-title-zh' }, '自走車定點投遞'),
           el('span', { className: 'hero-title-en' }, 'Go by ', el('span', {}, 'myself'))
         ),
-        el('p', { className: 'lead' }, '在校園四站之間寄送物品。', el('br'), '選好起點和終點，沿途追蹤自走車。'),
-        options.heroAction ?? el('a', { className: 'button button--signal hero-cta', href: '#home-access' }, modeCopy.cta, icon('arrow'))
+        el('p', { className: 'lead' }, '選擇場地與站點，讓自走車幫你送件。', el('br'), '沿途追蹤進度，到站憑碼取件。'),
+        options.resume ? el('button', { className: 'button button--signal hero-cta', type: 'button', onclick: options.resume }, '繼續投遞', icon('arrow'))
+          : options.heroAction ?? el('a', { className: 'button button--signal hero-cta', href: '#home-access' }, modeCopy.cta, icon('arrow'))
       ),
-      el('div', { className: 'hero-map-shell' },
-        preview,
-        el('div', { className: 'hero-map-caption' },
-          el('span', {}, icon('map'), '校園路線示意'),
-          map?.querySelector('animateMotion') ? el('button', {
-            className: 'map-replay', type: 'button', onclick: () => map.setCurrentTime(0)
-          }, icon('replay'), '重播路線') : null
-        )
-      ),
+      routeShowcase(options),
       el('div', { className: 'hero-guide' },
         el('ol', { className: 'hero-steps', 'aria-label': '投遞流程摘要' },
           el('li', {}, icon('box'), '放入物品'),
@@ -99,7 +133,12 @@ export function homeScreen(options) {
       )
     ),
     el('section', { id: 'home-access', className: 'home-access', 'aria-label': '選擇你要做的事' },
-      authPanel(options),
+      options.resume ? el('section', { className: 'role-choice' },
+        el('h2', {}, icon('box'), '我要寄件'),
+        el('h3', {}, '已登入'),
+        el('p', {}, '回到目前的步驟，繼續寄件或查看進度。'),
+        el('button', { className: 'button button--primary button--full', type: 'button', onclick: options.resume }, '返回投遞流程', icon('arrow'))
+      ) : authPanel(options),
       el('div', { className: 'access-intro' },
         el('section', { className: 'role-choice', 'aria-label': '取件入口' },
           el('h2', {}, icon('pickup'), '我要取件'),

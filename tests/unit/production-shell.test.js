@@ -30,7 +30,7 @@ test('production shell omits nullable mode UI and never claims simulator behavio
   app.render();
 
   expect(root.textContent).not.toContain('null');
-  expect(root.textContent).toContain('校園固定路線 · 學生專題');
+  expect(root.textContent).toContain('自走車投遞 · 學生專題');
   expect(root.textContent).toContain('整合測試環境使用獨立資料庫與受信任控制服務');
   expect(root.textContent).not.toContain('展示模式使用測試帳號與模擬車輛');
 });
@@ -70,4 +70,69 @@ test('production home fails closed without showing a legacy email-login fallback
 test('production adapter rejects Google OAuth while the capability is disabled', async () => {
   const adapter = new ProductionAdapter();
   await expect(adapter.signInWithGoogle()).rejects.toMatchObject({ code: 'AUTH_PROVIDER_UNAVAILABLE' });
+});
+
+const gates = [
+  { fromStopCode: 'MAIN_GATE', toStopCode: 'SIDE_GATE' },
+  { fromStopCode: 'SIDE_GATE', toStopCode: 'MAIN_GATE' }
+];
+
+test('production keeps the selected venue through a new page load without using a guest session', () => {
+  const adapter = new ProductionAdapter();
+  adapter.state.servicePairs = [...gates, { fromStopCode: 'LIBRARY', toStopCode: 'ADMIN' }];
+  const root = document.createElement('div');
+  document.body.append(root);
+  new Application(root, adapter).render();
+  /** @type {HTMLButtonElement} */ (root.querySelector('button[data-site-id="huachuang"]')).click();
+  expect(root.querySelector('.route-preview').getAttribute('data-site')).toBe('huachuang');
+  expect(root.querySelector('.demo-toolbar')).toBeNull();
+  expect(adapter.snapshot().session).toBeNull();
+  window.history.replaceState({}, '', '/delivery/new');
+  adapter.state.session = { id: 'sender' };
+  new Application(root, adapter).render();
+  expect(root.querySelector('.route-map').getAttribute('data-site')).toBe('huachuang');
+  expect(root.querySelector('.site-picker [aria-pressed=true]').getAttribute('data-site-id')).toBe('huachuang');
+  expect(root.textContent).not.toContain('DEMO 4826');
+});
+
+test('a sole production site overrides a stale preference, including a one-way service', () => {
+  window.history.replaceState({}, '', '/delivery/new?site=campus');
+  const adapter = new ProductionAdapter();
+  adapter.state.session = { id: 'sender' };
+  adapter.state.servicePairs = gates.slice(0, 1);
+  const root = document.createElement('div');
+  const app = new Application(root, adapter);
+  app.render();
+  expect(root.querySelector('.site-picker')).toBeNull();
+  expect(root.querySelector('.route-map')?.getAttribute('data-site')).toBe('huachuang');
+  expect(root.querySelector('.map-landmark')).toBeTruthy();
+  expect(root.querySelector('input[value="SIDE_GATE"]').matches(':disabled')).toBe(true);
+  expect(root.querySelector('input[value="MAIN_GATE"]').matches(':disabled')).toBe(false);
+  expect(root.querySelector('input[value="LIBRARY"]')).toBeNull();
+});
+
+test('a link cannot offer exhibition bookings if production only offers campus', () => {
+  window.history.replaceState({}, '', '/delivery/new?site=huachuang');
+  const adapter = new ProductionAdapter();
+  adapter.state.session = { id: 'sender' };
+  adapter.state.servicePairs = [{ fromStopCode: 'LIBRARY', toStopCode: 'ADMIN' }];
+  const root = document.createElement('div');
+  new Application(root, adapter).render();
+  expect(root.querySelector('.route-map')?.getAttribute('data-site')).toBe('campus');
+  expect(root.querySelector('input[value="MAIN_GATE"]')).toBeNull();
+  expect(root.querySelector('.demo-toolbar')).toBeNull();
+});
+
+test('new delivery and logout reset private fields but retain the public catalogue', async () => {
+  const adapter = new ProductionAdapter();
+  adapter.state.servicePairs = gates;
+  adapter.state.session = { id: 'sender' };
+  adapter.saveDraft({ pickupCode: 'MAIN_GATE', recipientName: '測試' });
+  await adapter.beginNewDelivery();
+  expect(adapter.snapshot()).toMatchObject({
+    servicePairs: gates, draft: { pickupCode: '', recipientName: '' }, session: { id: 'sender' }
+  });
+  adapter.supabase = /** @type {any} */ ({ auth: { signOut: vi.fn() } });
+  await adapter.signOut();
+  expect(adapter.snapshot()).toMatchObject({ servicePairs: gates, session: null });
 });

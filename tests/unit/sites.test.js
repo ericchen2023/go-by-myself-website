@@ -95,3 +95,14 @@ describe('a map draws one site only', () => {
     expect(codes(node, '.map-stop')).toEqual(['MAIN_GATE', 'SIDE_GATE']);
   });
 });
+
+it('hides a stale vehicle and route from a different venue', () => {
+  const node = createRouteSelector({
+    id: 'separate', label: '測試', siteId: 'huachuang', interactive: false,
+    activeRouteParts: shortestRoute('LIBRARY', 'ADMIN'),
+    vehiclePosition: { segmentId: 'edge-hss2-hss1', progress: 0.5 }
+  });
+  expect(node.querySelector('.vehicle-marker')).toBeNull();
+  expect(node.querySelector('.journey-motion-path')).toBeNull();
+  expect(edgeIds(node)).toEqual(['edge-main-gate-side-gate']);
+});

@@ -98,8 +98,8 @@ export function deliveryStatusCopy(status, overlay = {}, doorless = false) {
         eta,
         etaLabel: '預計抵達'
       },
-      detail: eta ? '抵達時間依觀察到的行進速度估算，會隨路況調整。抵達前請留在安全區域。'
-                  : '抵達時間需要再觀察一段行進才能估算。抵達前請留在安全區域。',
+      detail: eta ? '抵達時間會隨車速更新。請在安全區域等候。'
+                  : '還需要再觀察車速，請在安全區域等候。',
       tone: 'info'
     };
   }

@@ -25,6 +25,9 @@ const strokes = {
   edit: 'm4 15 12-12 5 5L9 20l-6 1Zm9-9 5 5',
   key: 'M14 14a6 6 0 1 0-4-4l-8 8v4h4v-3h3v-3h3Zm2-6h.01',
   unlock: 'M6 10V8a6 6 0 0 1 11.6-2M4 10h16v11H4zm8 4v3',
+  hall: 'M2 21V8l5-4 5 4 5-4 5 4v13H2Zm10-13v13M6 12h2m8 0h2M6 16h2m8 0h2',
+  campus: 'm2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
+  swap: 'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',
   settings: 'M3 7h4m4 0h10M3 17h10m4 0h4M7 4h4v6H7zm6 10h4v6h-4z'
 };
 

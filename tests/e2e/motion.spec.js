@@ -37,6 +37,14 @@ test('normal motion is deliberate, finite, and follows the live route', async ({
   const firstTransform = await marker.getAttribute('transform');
   await expect.poll(() => marker.getAttribute('transform'), { timeout: 2_000 }).not.toBe(firstTransform);
 
+  const trailError = await page.locator('.status-primary .route-map').evaluate((svg) => {
+    const path = /** @type {SVGPathElement} */ (svg.querySelector('.journey-segment--traveled'));
+    const marker = /** @type {SVGGElement} */ (svg.querySelector('.vehicle-marker')).transform.baseVal.consolidate().matrix;
+    const progress = 1 - Number(path.getAttribute('stroke-dashoffset'));
+    const tip = path.getPointAtLength(progress * path.getTotalLength());
+    return Math.hypot(tip.x - marker.e, tip.y - marker.f);
+  });
+  expect(trailError).toBeLessThan(1);
   const routeFlow = page.locator('.journey-segment--flow').first();
   await expect(routeFlow).toBeVisible();
   const routeFlowMotion = await routeFlow.evaluate((element) => {
@@ -52,4 +60,24 @@ test('normal motion is deliberate, finite, and follows the live route', async ({
   }).length);
   expect(unsafeTransitions).toBe(0);
   await expect(page.getByRole('heading', { name: '確認車輛後再開艙' })).toBeVisible({ timeout: 8_000 });
+});
+
+test('exhibition preview follows the graph around both corners in either direction', async ({ page }) => {
+  await page.goto('/?site=huachuang');
+  for (const reverse of [false, true]) {
+    if (reverse) await page.getByRole('button', { name: '反向' }).click();
+    const error = await page.locator('#home-route-preview').evaluate((svg) => {
+      if (!(svg instanceof SVGSVGElement)) throw new Error('Missing route preview');
+      const route = /** @type {SVGPathElement} */ (svg.querySelector('.journey-motion-path'));
+      const vehicle = /** @type {SVGGElement} */ (svg.querySelector('.preview-vehicle'));
+      svg.pauseAnimations();
+      return Math.max(...[0, .2, .4, .6, .8, 1].map((p) => {
+        svg.setCurrentTime(p * 4.6);
+        const expected = route.getPointAtLength(p * route.getTotalLength());
+        const actual = route.getCTM().inverse().multiply(vehicle.getCTM());
+        return Math.hypot(expected.x - actual.e, expected.y - actual.f);
+      }));
+    });
+    expect(error).toBeLessThan(1);
+  }
 });

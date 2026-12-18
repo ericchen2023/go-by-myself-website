@@ -1,6 +1,28 @@
 import { el, projectMark } from './dom.js';
 import { icon } from './icon.js';
+import { locationsForSite } from '../map/route-graph.js';
 import { STEP_NAMES, deliveryStatusCopy } from '../domain/presentation.js';
+
+/**
+ * @param {ReadonlyArray<{id:string,name:string}>} sites
+ * @param {string} current
+ * @param {(id:string)=>void} select
+ * @param {string} label
+ */
+export function sitePicker(sites, current, select, label) {
+  return el('div', { className: 'site-picker', role: 'group', 'aria-label': label },
+    ...sites.map((site) => el('button', {
+      type: 'button', 'aria-pressed': String(site.id === current), 'data-site-id': site.id,
+      onclick: () => {
+        if (site.id === current) return;
+        select(site.id);
+        const target = document.querySelector(`.site-picker [data-site-id="${site.id}"]`);
+        if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+      }
+    }, icon(site.id === 'huachuang' ? 'hall' : 'campus'), site.name,
+    el('span', { className: 'site-count' }, `${locationsForSite(site.id).length} 站`)))
+  );
+}
 
 /** @param {{banner: {className:string,copy:string}, session: {displayName: string,roles?:string[]}|null, hasDelivery: boolean, navigate: (path: string) => void, onSignOut: () => void}} options */
 export function siteHeader(options) {
@@ -10,7 +32,7 @@ export function siteHeader(options) {
         projectMark(),
         el('span', { className: 'brand-copy' },
           el('strong', {}, 'Go by myself'),
-          el('small', {}, '校園固定路線 · 學生專題')
+          el('small', {}, '自走車投遞 · 學生專題')
         )
       ),
       el('nav', { className: 'site-nav', 'aria-label': '主要導覽' },

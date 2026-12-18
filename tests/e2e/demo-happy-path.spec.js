@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 test('complete deterministic sender and recipient demo', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '校園自走車投遞網站' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '自走車定點投遞' })).toBeVisible();
   await expect(page.getByText('學生專題，非官方服務').first()).toBeVisible();
   await page.getByRole('button', { name: '進入展示流程' }).click();
 

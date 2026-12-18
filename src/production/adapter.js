@@ -71,7 +71,7 @@ function initialState() {
       legCount: null
     },
     commandState: null,
-    /** @type {{fromStopCode: string, toStopCode: string}[]} 實際示教過、走得了的站點組合 */
+    /** @type {{fromStopCode: string, toStopCode: string}[]} 可下單的站點配對，不代表已核准實車行駛。 */
     servicePairs: [],
     /** @type {{type: string, state: string, errorCode: string|null}|null} 車輛對最近一筆指令的回應 */
     command: null,
@@ -147,8 +147,7 @@ export class ProductionAdapter {
   }
 
   /**
-   * 哪些站點組合真的有路可走。車上只有八段示教路線，剩下兩組沒有地圖也沒有
-   * 路徑 —— 讓人選一個走不了的組合，等於讓他填到派車那一步才發現。
+   * 由伺服器提供各場地開放下單的站點組合。
    * 拿不到就不擋：伺服器端的 trigger 才是權威，畫面只是提早說。
    */
   async #loadServicePairs() {
@@ -232,7 +231,7 @@ export class ProductionAdapter {
     const client = this.#requireClient();
     await client.auth.signOut();
     this.#stopConnectivityClock();
-    this.#patch({ ...initialState() });
+    this.#patch({ ...initialState(), servicePairs: this.state.servicePairs });
   }
 
   /** @param {Record<string, unknown>} patch */
@@ -344,7 +343,8 @@ export class ProductionAdapter {
     this.#stopConnectivityClock();
     this.#stopDeliveryRefreshClock();
     const session = this.state.session;
-    this.#patch({ ...initialState(), session, wizardStep: session ? 2 : 1 });
+    // Preserve the public site catalogue loaded at startup across deliveries.
+    this.#patch({ ...initialState(), servicePairs: this.state.servicePairs, session, wizardStep: session ? 2 : 1 });
   }
 
   async loadRouteValidationWorkspace() {
