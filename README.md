@@ -1,6 +1,6 @@
-# Go by myself
+# GoByMyself
 
-校園自走車物品投遞 Web 系統的學生專題實作。專案採 shared-core dual-adapter：展示模式與 production-shaped 模式共用狀態機、驗證、路線圖與 UI projection，但在建置時隔離認證、儲存、通知、telemetry 與 robot adapters。
+校園與花創展場的自走車物品投遞學生專題。專案採 shared-core dual-adapter：展示模式與 production-shaped 模式共用狀態機、驗證、路線圖與 UI projection，但在建置時隔離認證、儲存、通知、telemetry 與 robot adapters。
 
 > 這是學生專題，不是校方官方服務。未完成校方、隱私、營運與實體安全核准前，production 能力維持關閉。
 
@@ -16,12 +16,19 @@ npm run demo
 
 開啟 <http://127.0.0.1:4173>。展示模式不需要 Supabase、OAuth、SMS、email 或自走車憑證，也不會呼叫 production API。
 
+### 花創展場與校園
+
+- 開啟 <http://localhost:4173/?site=huachuang> 可直接預覽花創大門與側門。首頁可切換場地、反向預覽及重播。實際放件和收件站點在寄件流程內選擇。
+- 展示模式可模擬兩個場地的完整流程。進入展示後選擇同一場地的兩站，確認投遞、叫車及放件。送達後打開收件人頁，輸入 `DEMO 4826` 完成模擬取件。
+- 連線版沿用 `VITE_APP_MODE=production` 的建置流程和既有 Google 登入、Supabase 連線。可選站點來自 `get_serviceable_stop_pairs`。網址的 `site` 只指定偏好場地，無法啟用路線或實車功能。
+- 校園與花創各有獨立的路線圖。花創的展場插畫只供辨識，實際行駛示意依據 `contracts/route-graph.huachuang-v1.json` 和車端回報。現場示教、實車核准和安全程序仍須另外完成。
+
 ## Hosted staging
 
 - Frontend：<https://go-by-myself-website-git-staging-hsuanisgay.vercel.app>
 - Supabase project ref：`aiuajbflpwdzkaeeocab`（Tokyo）
 - Maturity：hosted control-plane ready；不是 supervised robot 或 production GO。
-- Google OAuth 已改為接受任何經 Google 驗證 Email 的帳號；首次登入即建立專題帳號。Staging 的 Google client、Supabase provider、30 筆 migration 與 branch-scoped Vercel capability flag 均已完成；hosted 與 repository 的 migration 已一致，包含實際 leg ID、移除學校網域判斷與「車端沒回應的取消」收尾修正。仍需以一般 Google 帳號完成首次登入／再次登入／session resume 的 live E2E，才能升級成熟度。
+- Google OAuth 已改為接受任何經 Google 驗證 Email 的帳號；首次登入即建立專題帳號。Staging 的 Google client、Supabase provider、32 筆 migration 與 branch-scoped Vercel capability flag 均已完成；hosted 與 repository 的 migration 已一致，包含實際 leg ID、移除學校網域判斷、取消收尾、花創場地與收件開艙指令修正。仍需以一般 Google 帳號完成首次登入／再次登入／session resume 的 live E2E，才能升級成熟度。
 - `GBM-01`只允許scoped robot API；token不在repository或文件。A–D mapping與physical route validation維持disabled。
 
 `main`與`staging`均為protected branch，禁止force-push/deletion並要求`quality`、`browser`、`database`、`edge-contract` checks。部署、rollback與剩餘驗證請見[Deployment](docs/DEPLOYMENT.md)及[Implementation status](docs/IMPLEMENTATION_STATUS.md)。

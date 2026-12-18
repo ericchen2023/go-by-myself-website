@@ -1,6 +1,6 @@
 import { el } from '../app/dom.js';
 import { createRouteSelector } from '../map/map-view.js';
-import { locationByCode, shortestRoute } from '../map/route-graph.js';
+import { locationByCode, shortestRoute, siteById } from '../map/route-graph.js';
 
 const terminalStates = new Set(['completed', 'cancelled', 'failed']);
 
@@ -69,7 +69,7 @@ export function routeValidationView(options) {
     ? el('section', { className: 'operator-gate', role: 'status' },
       el('strong', {}, '實機能力目前關閉'),
       el('p', {}, workspace.mappingStatus === 'unapproved'
-        ? 'A／B／C／D 與四個公開站點尚未全部簽核。簽核完成前，系統不會建立真車 route job。'
+        ? '實體路段與公開站點尚未全部簽核。簽核完成前不會建立真車任務。'
         : '車輛尚未完成 route-validation capability provisioning。'))
     : null;
 
@@ -84,7 +84,7 @@ export function routeValidationView(options) {
     ),
     createRouteSelector({
       id: `route-validation-${job.id}`,
-      label: '四站路線與車輛位置',
+      label: `${siteById(from?.siteId)?.name ?? ''}路線與車輛位置`,
       pickupCode: job.fromStopCode,
       dropoffCode: job.toStopCode,
       interactive: false,

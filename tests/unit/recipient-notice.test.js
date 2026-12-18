@@ -13,6 +13,8 @@ test('tells the sender the code went out, and where, without showing it', () => 
   expect(notice.sent).toBe(true);
   expect(notice.canReveal).toBe(false);
   expect(notice.message).toContain('c***@gmail.com');
+  expect(notice.message).toContain('通知服務已接受');
+  expect(notice.message).not.toContain('已送達');
 });
 
 test('offers the manual relay only once the mail has actually failed', () => {

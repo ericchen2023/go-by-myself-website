@@ -66,4 +66,22 @@ test('says there is nothing once the lookup has come back empty', async () => {
   await app.start();
 
   expect(root.textContent).toContain('找不到可用的取件資訊');
+  expect(root.querySelector('a[href="/pickup"]')?.textContent).toBe('改用取件代號');
+});
+
+test.each(['/pickup/', '/pickup/%E0%A4'])('offers manual entry for an incomplete link %s', async (path) => {
+  window.history.replaceState({}, '', path);
+  const root = document.createElement('div');
+  const adapter = adapterSpy();
+  await new Application(root, adapter).start();
+  expect(root.querySelector('#pickup-ref')).not.toBeNull();
+  expect(root.textContent).not.toContain('正在讀取取件資訊');
+  expect(adapter.loadPickupContext).not.toHaveBeenCalled();
+});
+
+test('a trailing slash on a valid pickup link keeps the reference', async () => {
+  window.history.replaceState({}, '', '/pickup/pub-1/');
+  const adapter = adapterSpy();
+  await new Application(document.createElement('div'), adapter).start();
+  expect(adapter.loadPickupContext).toHaveBeenCalledWith('pub-1');
 });

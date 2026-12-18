@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { deliveryStatusCopy, notificationCopy, stepForStatus } from '../../src/domain/presentation.js';
 
 describe('truthful UI projection', () => {
+  it('describes a platform without telling people to operate a missing door', () => {
+    for (const status of ['arrived_pickup', 'compartment_open_for_sender', 'loaded', 'awaiting_recipient', 'compartment_open_for_recipient', 'picked_up', 'completed']) {
+      const { title, detail, eyebrow } = deliveryStatusCopy(status, {}, true);
+      expect([title, detail, eyebrow].join('')).not.toMatch(/艙|關門/);
+    }
+    expect(deliveryStatusCopy('arrived_pickup').title).toContain('開艙');
+    expect(deliveryStatusCopy('arrived_pickup', { connectivity: 'offline' }, true).title).toContain('離線');
+  });
+
   it('keeps arrival and recipient pickup in step 7', () => {
     expect(stepForStatus('arrived_dropoff')).toBe(7);
     expect(stepForStatus('awaiting_recipient')).toBe(7);

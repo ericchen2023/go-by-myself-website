@@ -1,11 +1,15 @@
 import { el } from '../app/dom.js';
 import { runtimeConfig } from '../config/runtime.js';
 
+const isProduction = runtimeConfig.deployEnv === 'production';
+
 export const homeModeCopy = Object.freeze({
   divider: '',
-  cta: '進入整合測試',
-  tag: '整合測試',
-  intro: '整合測試環境使用獨立資料庫與受信任控制服務；真實車輛功能在現場核准前維持關閉。'
+  cta: '登入寄件',
+  tag: isProduction ? '自走車投遞' : '整合測試',
+  intro: isProduction
+    ? '開放場地與站點以系統提供的路線為準。請依現場指引放件與取件。'
+    : '整合測試環境使用獨立資料庫與受信任控制服務。實車須經現場核准才能行駛。'
 });
 export const googleDisabled = !runtimeConfig.googleAuthEnabled;
 export const googleHelp = googleDisabled
@@ -18,15 +22,15 @@ export const cancelledCopy = '本次投遞已取消；物品位置與後續處�
 export const modePrivacyLead = '正式試行前，必須完成資料告知、保留政策與權利申請流程，並由校方和隱私管理人員確認。';
 
 export function modeBanner() {
-  return { className: 'project-banner', copy: '學生專題，非官方服務' };
+  return { className: 'project-banner', copy: isProduction ? '學生專題，非官方服務' : '整合測試 · 學生專題，非官方服務' };
 }
 
 export function recipientBadge() { return null; }
 
 export function modeSupportSection() {
   return el('section', {},
-    el('h2', {}, '測試環境與實機整合'),
-    el('p', {}, '目前真實車輛功能維持關閉；所有操作必須先通過受信任的控制服務，瀏覽器不會直接控制車輛。')
+    el('h2', {}, '場地與實車服務'),
+    el('p', {}, '可選擇的投遞路線由系統提供。實車需通過現場核准，若車輛未抵達或站點有誤，請聯絡現場人員。')
   );
 }
 
@@ -63,7 +67,7 @@ export function pickupOpenAction(onConfirm, vehicle = {}) {
         el('li', {}, '確認艙內沒有遺留物。'),
         el('li', {}, '完整關閉艙門。')),
     doorless
-      ? el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm }, '已關閉艙門')
+      ? el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm }, '確認已取走物品')
       : el('p', {}, '系統會等待車輛回報取物與關門結果；網頁不能自行把投遞標示為完成。')
   );
 }
