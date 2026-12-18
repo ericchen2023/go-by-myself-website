@@ -1,6 +1,6 @@
 import { DomainError } from '../domain/errors.js';
 import { applyDeliveryEvent, allowedEvents } from '../domain/state-machine.js';
-import { assertValidDeliveryInput } from '../domain/validation.js';
+import { assertValidDeliveryInput, maskEmail } from '../domain/validation.js';
 import { DEMO_SCENARIO_IDS } from '../domain/scenarios.js';
 import { locationByCode, positionAlongRoute, shortestRoute, stagingOriginFor } from '../map/route-graph.js';
 import { DeterministicClock } from './fake-clock.js';
@@ -39,12 +39,13 @@ function initialState(scenario = 'happy-path') {
       activeEdgeIds: []
     },
     commandState: null,
-    // 展示模式照著實際開的線走 —— 教一個現實中走不了的流程沒有意義。
+    // 只模擬各場地的站點配對。正式版清單由伺服器提供，實車能力另行核准。
     servicePairs: [
       { fromStopCode: 'LIBRARY', toStopCode: 'HSS2' }, { fromStopCode: 'HSS2', toStopCode: 'LIBRARY' },
       { fromStopCode: 'HSS2', toStopCode: 'HSS1' }, { fromStopCode: 'HSS1', toStopCode: 'HSS2' },
       { fromStopCode: 'HSS1', toStopCode: 'ADMIN' }, { fromStopCode: 'ADMIN', toStopCode: 'HSS1' },
-      { fromStopCode: 'LIBRARY', toStopCode: 'ADMIN' }, { fromStopCode: 'ADMIN', toStopCode: 'LIBRARY' }
+      { fromStopCode: 'LIBRARY', toStopCode: 'ADMIN' }, { fromStopCode: 'ADMIN', toStopCode: 'LIBRARY' },
+      { fromStopCode: 'MAIN_GATE', toStopCode: 'SIDE_GATE' }, { fromStopCode: 'SIDE_GATE', toStopCode: 'MAIN_GATE' }
     ],
     notificationState: null,
     recipientAttempt: {
@@ -67,7 +68,10 @@ function loadState(storage) {
   if (!storage) return initialState();
   try {
     const value = JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null');
-    return value?.mode === 'demo' ? { ...initialState(value.scenario), ...value } : initialState();
+    if (value?.mode !== 'demo') return initialState();
+    const defaults = initialState(value.scenario);
+    // Keep the current demo's route catalogue when restoring an older tab.
+    return { ...defaults, ...value, servicePairs: defaults.servicePairs };
   } catch {
     return initialState();
   }
@@ -240,7 +244,11 @@ export class DemoAdapter {
     this.#patch({ commandState: 'accepted' });
     const pickup = locationByCode(this.state.delivery?.pickupCode ?? '');
     if (!pickup) return;
-    this.#animateRoute(shortestRoute(stagingOriginFor(pickup.routeNodeId), pickup.routeNodeId), 'pickup');
+    // The exhibition shuttle waits at the other gate, never on campus.
+    const origin = pickup.siteId === 'huachuang'
+      ? (pickup.code === 'MAIN_GATE' ? 'SIDE_GATE' : 'MAIN_GATE')
+      : stagingOriginFor(pickup.routeNodeId);
+    this.#animateRoute(shortestRoute(origin, pickup.routeNodeId), 'pickup');
   }
 
   /** @param {ReturnType<typeof shortestRoute>} route @param {'pickup'|'dropoff'} destination */
@@ -351,13 +359,15 @@ export class DemoAdapter {
       notification: {
         state: unconfigured ? 'unconfigured' : 'queued',
         channel: 'email',
-        maskedDestination: unconfigured ? '' : 'n***@example.com'
+        maskedDestination: unconfigured ? '' : maskEmail(this.state.delivery.recipientEmail)
       }
     });
     this.#later(() => {
       if (this.state.delivery?.status !== 'arrived_dropoff') return;
       this.#transition('CREDENTIALS_ACTIVE', 'system');
-      if (this.state.notificationState !== 'unconfigured') this.#patch({ notificationState: 'accepted' });
+      if (this.state.notificationState !== 'unconfigured') {
+        this.#patch({ notificationState: 'accepted', notification: { ...this.state.notification, state: 'accepted' } });
+      }
     }, 600);
   }
 

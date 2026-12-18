@@ -11,7 +11,7 @@ test('a doorless vehicle gives the recipient something to press', () => {
   const section = pickupOpenAction(confirm, { hasCompartment: false });
   const button = section.querySelector('button');
 
-  expect(button?.textContent).toBe('已關閉艙門');
+  expect(button?.textContent).toBe('確認已取走物品');
   button?.click();
   expect(confirm).toHaveBeenCalledOnce();
 });

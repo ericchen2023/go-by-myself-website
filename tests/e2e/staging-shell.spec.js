@@ -9,8 +9,10 @@ test.describe('protected production-shaped staging', () => {
     await expect(health.json()).resolves.toMatchObject({ status: 'ok' });
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: '校園自走車投遞網站' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '自走車定點投遞' })).toBeVisible();
     await expect(page.locator('.site-header .project-mark')).toBeVisible();
+    await expect(page.locator('.hero-title-en')).toHaveText('GoByMyself');
+    await expect(page.locator('.preview-vehicle .vehicle-wheel')).toHaveCount(4);
     await expect(page.locator('body')).not.toContainText(/NDHU|東華|Dong\s*Hwa/i);
     await expect(page.getByRole('button', { name: '使用 Google 帳號登入' })).toBeEnabled();
     await expect(page.getByText('整合測試環境使用獨立資料庫與受信任控制服務').first()).toBeVisible();

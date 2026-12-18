@@ -37,6 +37,20 @@ describe('protected route validation workspace', () => {
     expect(view.textContent).toContain('23.7 V（百分比尚未校正）');
   });
 
+  it('labels an exhibition validation run with its actual venue and gates', () => {
+    const current = workspace();
+    current.activeRun.routeJob.fromStopCode = 'MAIN_GATE';
+    current.activeRun.routeJob.toStopCode = 'SIDE_GATE';
+    current.activeRun.route.segmentId = 'edge-main-gate-side-gate';
+    const view = routeValidationView({
+      workspace: current, selection: { vehicleId: '', legId: '' }, busy: false,
+      onSelection: vi.fn(), onStart: vi.fn(), onStop: vi.fn()
+    });
+    expect(view.querySelector('.route-selector h2').textContent).toContain('花創展場');
+    expect(view.querySelectorAll('.map-stop')).toHaveLength(2);
+    expect(view.querySelector('.vehicle-marker')).toBeTruthy();
+  });
+
   it('keeps the physical start action disabled until mapping and capability are approved', () => {
     const current = workspace();
     current.activeRun = null;
@@ -50,6 +64,6 @@ describe('protected route validation workspace', () => {
     });
     const start = view.querySelector('button');
     expect(start.disabled).toBe(true);
-    expect(view.textContent).toContain('A／B／C／D');
+    expect(view.textContent).toContain('實體路段與公開站點尚未全部簽核');
   });
 });

@@ -34,7 +34,7 @@ test('dynamic sender and recipient states keep the accessibility baseline', asyn
 
   await page.getByRole('link', { name: '前往收件人取件頁' }).click();
   await expectNoAxeViolations(page);
-  await page.getByLabel('一次性人類取件碼').fill('DEMO 4826');
+  await page.getByLabel('一次性取件碼').fill('DEMO 4826');
   await page.getByRole('button', { name: '驗證並開啟收件艙' }).click();
   await page.getByRole('heading', { name: '艙門已確認開啟' }).waitFor();
   await expectNoAxeViolations(page);
@@ -60,6 +60,8 @@ test('200 and 400 percent equivalent reflow does not overflow', async ({ page },
 test('reduced motion preference suppresses nonessential transitions', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  await expect(page.locator('.route-preview animateMotion, .route-preview animate, .map-replay')).toHaveCount(0);
+  await expect(page.locator('.hero-title-en .wordmark-go')).toHaveCSS('animation-name', 'none');
   const motion = await page.getByRole('button', { name: '進入展示流程' }).evaluate((element) => {
     const style = getComputedStyle(element);
     return {
