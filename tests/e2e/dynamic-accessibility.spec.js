@@ -61,6 +61,7 @@ test('reduced motion preference suppresses nonessential transitions', async ({ p
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('.route-preview animateMotion, .route-preview animate, .map-replay')).toHaveCount(0);
+  await expect(page.locator('.hero-title-en .wordmark-go')).toHaveCSS('animation-name', 'none');
   const motion = await page.getByRole('button', { name: '進入展示流程' }).evaluate((element) => {
     const style = getComputedStyle(element);
     return {

@@ -1,10 +1,12 @@
 import { el, liveRegion, PROJECT_NAME, projectMark } from './dom.js';
+import { wordmark } from './wordmark.js';
 import { icon } from './icon.js';
 import { authPanel, homeScreen } from './home.js';
 import {
   emptyState,
   errorBanner,
   fieldShell,
+  routeSummary,
   siteFooter,
   siteHeader,
   sitePicker,
@@ -398,12 +400,7 @@ export class Application {
       this.adapter.saveDraft(typedFields());
       this.#setWizardStep(2);
     };
-    form.append(el('section', { className: 'route-choice-summary', 'aria-label': '目前投遞路線' },
-      el('div', { className: 'route-choice-summary__path' },
-        el('div', {}, el('span', {}, '放件'), el('strong', {}, pickup?.name ?? '尚未選擇')),
-        icon('arrow'),
-        el('div', {}, el('span', {}, '收件'), el('strong', {}, dropoff?.name ?? '請選擇'))
-      ),
+    form.append(routeSummary(pickup, dropoff,
       el('button', { className: 'text-button', type: 'button', onclick: editPickup }, icon('edit'), '修改放件地點')
     ));
     // Choosing a stop saves the draft, which re-renders this whole form from the
@@ -553,9 +550,8 @@ export class Application {
         el('h1', {}, '確認投遞內容'),
         el('p', {}, '請核對站點與收件資料。確認後再叫車。')
       ),
+      routeSummary(pickup, dropoff),
       el('dl', { className: 'summary-grid' },
-        summaryItem('放件地點', pickup ? `${pickup.name}｜${pickup.detail}` : '未選擇'),
-        summaryItem('收件地點', dropoff ? `${dropoff.name}｜${dropoff.detail}` : '未選擇'),
         summaryItem('收件人', draft.recipientName),
         summaryItem('手機', maskPhone(draft.recipientPhone.startsWith('+886') ? draft.recipientPhone : (validateDeliveryInput(draft).value.recipientPhone))),
         summaryItem('Email', maskEmail(draft.recipientEmail)),
@@ -804,10 +800,8 @@ export class Application {
     const pickup = locationByCode(delivery.pickupCode);
     const dropoff = locationByCode(delivery.dropoffCode);
     return el('div', { className: 'completion-panel' },
-      el('div', { className: 'completion-check', 'aria-hidden': 'true' }, icon('check')),
+      routeSummary(pickup, dropoff),
       el('dl', { className: 'summary-grid' },
-        summaryItem('放件', pickup?.name ?? ''),
-        summaryItem('收件', dropoff?.name ?? ''),
         summaryItem('完成時間', this.#formatTime(delivery.completedAt)),
         summaryItem('車輛', 'GBM-01'),
         summaryItem('取件證明', this.state.vehicle?.hasCompartment === false ? '一次性憑證與收件人確認' : '一次性憑證、開艙、取物與關門'),
@@ -835,7 +829,7 @@ export class Application {
     const safeMatch = delivery && delivery.publicRef === publicRef;
     const dropoff = safeMatch ? locationByCode(delivery.dropoffCode) : null;
     const header = el('header', { className: 'recipient-header' },
-      el('a', { className: 'brand-link', href: '/' }, projectMark(), el('span', { className: 'brand-copy' }, el('strong', {}, '安全取件'), el('small', {}, `${PROJECT_NAME} 學生專題`))),
+      el('a', { className: 'brand-link', href: '/' }, projectMark(), el('span', { className: 'brand-copy' }, el('strong', {}, '安全取件'), el('small', {}, wordmark(), ' 學生專題'))),
       recipientBadge()
     );
     if (!safeMatch) {
@@ -930,7 +924,7 @@ export class Application {
       el('p', {}, '在通知信中找到 6 位英數代號。下一步，核對車輛後再輸入一次性取件碼。'),
       errorBanner(this.uiError, () => { this.uiError = null; this.render(); }),
       el('div', { className: 'field pickup-ref-field' },
-        el('label', { for: 'pickup-ref' }, '取件代號'),
+        el('label', { for: 'pickup-ref' }, icon('key'), '取件代號'),
         el('input', {
           id: 'pickup-ref',
           name: 'pickupRef',

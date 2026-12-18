@@ -1,4 +1,5 @@
-import { el, PROJECT_NAME } from './dom.js';
+import { el } from './dom.js';
+import { wordmark } from './wordmark.js';
 import { icon } from './icon.js';
 import { errorBanner, sitePicker } from './components.js';
 import { SITES, locationsForSite } from '../map/route-graph.js';
@@ -36,13 +37,13 @@ export function authPanel(options) {
 
   return el('section', { className: 'auth-panel', 'aria-labelledby': 'auth-title' },
     el('div', { className: 'auth-panel__header' },
-      el('h2', { id: 'auth-title' }, icon('box'), '我要寄件'),
+      el('h2', { id: 'auth-title' }, '我要寄件'),
       el('div', { className: 'segmented-tabs', role: 'tablist', 'aria-label': '帳號操作' },
         authTab('login'), authTab('signup'))
     ),
     el('div', { id: 'auth-content', role: 'tabpanel', 'aria-labelledby': `tab-${options.authTab}` },
       el('h3', {}, login ? '登入後開始投遞' : '第一次使用'),
-      el('p', { className: 'muted' }, login ? '登入後就能選擇放件地點、呼叫車輛和追蹤進度。' : '使用 Google 驗證身分，不需要另外設定密碼。'),
+      el('p', { className: 'muted' }, login ? '選擇放件地點、呼叫車輛，隨時查看投遞進度。' : '使用 Google 驗證身分，不需要另外設定密碼。'),
       errorBanner(options.error, options.dismissError),
       el('button', {
         className: 'button button--primary button--full',
@@ -75,8 +76,8 @@ function routeShowcase(options) {
   let preview = createRoutePreview(site.id);
   const direction = el('span', { className: 'preview-direction-label', 'aria-live': 'polite' });
   function describe() {
-    const names = [stops[0].name, stops.at(-1).name];
-    direction.textContent = (reverse ? names.reverse() : names).join(' → ');
+    const [first, last] = [stops[0].name, stops.at(-1).name];
+    direction.replaceChildren(reverse ? last : first, el('span', { className: 'preview-link' }, ' → '), reverse ? first : last);
   }
   describe();
   function play() {
@@ -116,7 +117,7 @@ export function homeScreen(options) {
       el('div', { className: 'hero-copy' },
         el('h1', { id: 'home-title' },
           el('span', { className: 'hero-title-zh' }, '自走車定點投遞'),
-          el('span', { className: 'hero-title-en' }, PROJECT_NAME)
+          el('span', { className: 'hero-title-en' }, wordmark(true))
         ),
         el('p', { className: 'lead' }, '選擇場地與站點，讓自走車幫你送件。', el('br'), '沿途追蹤進度，到站憑碼取件。'),
         options.resume ? el('button', { className: 'button button--signal hero-cta', type: 'button', onclick: options.resume }, '繼續投遞', icon('arrow'))
@@ -134,16 +135,16 @@ export function homeScreen(options) {
     ),
     el('section', { id: 'home-access', className: 'home-access', 'aria-label': '選擇你要做的事' },
       options.resume ? el('section', { className: 'role-choice' },
-        el('h2', {}, icon('box'), '我要寄件'),
+        el('h2', {}, '我要寄件'),
         el('h3', {}, '已登入'),
         el('p', {}, '回到目前的步驟，繼續寄件或查看進度。'),
         el('button', { className: 'button button--primary button--full', type: 'button', onclick: options.resume }, '返回投遞流程', icon('arrow'))
       ) : authPanel(options),
       el('div', { className: 'access-intro' },
         el('section', { className: 'role-choice', 'aria-label': '取件入口' },
-          el('h2', {}, icon('pickup'), '我要取件'),
+          el('h2', {}, '我要取件'),
           el('h3', {}, '收到取件通知了嗎？'),
-          el('p', {}, '開啟信中的連結，或輸入取件代號。取件不需登入或註冊。'),
+          el('p', {}, '開啟信中的連結或輸入取件代號，免登入即可取件。'),
           el('button', {
             className: 'button button--secondary button--full', type: 'button', onclick: options.goToPickup
           }, '輸入取件代號', icon('arrow'))

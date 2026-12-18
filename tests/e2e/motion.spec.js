@@ -20,6 +20,12 @@ test('normal motion is deliberate, finite, and follows the live route', async ({
   await page.goto('/');
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
   const previewMotion = page.locator('.preview-vehicle animateMotion');
+  const letters = await page.locator('.hero-title-en .wordmark svg').evaluateAll((words) =>
+    words.map((word) => {
+      const style = getComputedStyle(word);
+      return [style.animationName, style.animationIterationCount];
+    }));
+  expect(letters).toEqual(Array(4).fill(['letter-in', '1']));
   await expect(previewMotion).toHaveAttribute('dur', '4.6s');
   await expect(previewMotion).toHaveAttribute('repeatCount', '1');
   const map = page.locator('#home-route-preview');
@@ -47,8 +53,9 @@ test('normal motion is deliberate, finite, and follows the live route', async ({
   expect(trailError).toBeLessThan(1);
   const routeFlow = page.locator('.journey-segment--flow').first();
   await expect(routeFlow).toBeVisible();
-  const routeFlowMotion = await routeFlow.evaluate((element) => {
-    const style = getComputedStyle(element);
+  // The map is replaced at each position update. Resolve and read in the same frame.
+  const routeFlowMotion = await page.evaluate(() => {
+    const style = getComputedStyle(document.querySelector('.journey-segment--flow'));
     return { name: style.animationName, iterations: style.animationIterationCount };
   });
   expect(routeFlowMotion).toEqual({ name: 'route-flow', iterations: '4' });

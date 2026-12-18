@@ -599,7 +599,7 @@ export function createRouteSelector(options) {
       const inputId = `${options.id}-${location.code}`;
       const disabledReason = location.code === options.pickupCode ? '與放件地點相同，不可選' : '車端尚未支援這組直達路線，不可選';
       const input = el('input', { type: 'radio', id: inputId, name: options.id, value: location.code, checked: options.selectedCode === location.code, disabled: !interactive || disabled.has(location.code), onchange: () => selectStop(location.code, false) });
-      return el('label', { className: `location-option${options.selectedCode === location.code ? ' is-selected' : ''}${disabled.has(location.code) ? ' is-disabled' : ''}`, htmlFor: inputId },
+      const label = el('label', { className: `location-option${options.selectedCode === location.code ? ' is-selected' : ''}${disabled.has(location.code) ? ' is-disabled' : ''}`, htmlFor: inputId },
         input,
         el('span', { className: 'location-symbol', 'aria-hidden': 'true' }, options.pickupCode === location.code ? '放' : options.dropoffCode === location.code ? '收' : String(index + 1).padStart(2, '0')),
         el('span', { className: 'location-copy' },
@@ -610,6 +610,18 @@ export function createRouteSelector(options) {
         interactive ? el('span', { className: 'option-indicator', 'aria-hidden': 'true' },
           options.selectedCode === location.code ? icon('check') : null) : null
       );
+      // Pair the two views for preview only. Selection still requires an explicit action.
+      const stop = stopGroups.find((group) => group.dataset.locationCode === location.code);
+      if (stop) {
+        for (const [source, peer] of [[label, stop], [stop, label]]) {
+          for (const event of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) {
+            source.addEventListener(event, () => {
+              peer.classList.toggle('is-linked', source.matches(':hover, :focus-visible, :has(:focus-visible)'));
+            });
+          }
+        }
+      }
+      return label;
     })
   );
   const mapPanel = el('div', { className: 'map-panel' }, svg,

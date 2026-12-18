@@ -1,4 +1,5 @@
-import { el, PROJECT_NAME, projectMark } from './dom.js';
+import { el, projectMark } from './dom.js';
+import { wordmark } from './wordmark.js';
 import { icon } from './icon.js';
 import { locationsForSite } from '../map/route-graph.js';
 import { STEP_NAMES, deliveryStatusCopy } from '../domain/presentation.js';
@@ -31,7 +32,7 @@ export function siteHeader(options) {
       el('a', { className: 'brand-link', href: '/', onclick: (event) => { event.preventDefault(); options.navigate('/'); } },
         projectMark(),
         el('span', { className: 'brand-copy' },
-          el('strong', {}, PROJECT_NAME),
+          el('strong', {}, wordmark()),
           el('small', {}, '自走車投遞 · 學生專題')
         )
       ),
@@ -50,7 +51,7 @@ export function siteHeader(options) {
 export function siteFooter() {
   return el('footer', { className: 'site-footer' },
     el('div', { className: 'site-footer__inner' },
-      el('p', {}, el('strong', {}, PROJECT_NAME), '學生專題，非官方服務'),
+      el('p', {}, el('strong', {}, wordmark()), '學生專題，非官方服務'),
       el('nav', { 'aria-label': '頁尾導覽' },
         el('a', { href: '/privacy' }, '隱私說明'),
         el('a', { href: '/support' }, '協助與專案狀態')
@@ -139,6 +140,25 @@ function statusMetrics(metrics) {
     el('strong', { className: 'status-metric-value' }, metrics.eta ?? '估算中')
   ));
   return wrapper;
+}
+
+/**
+ * @param {{name:string, detail:string}|null|undefined} pickup
+ * @param {{name:string, detail:string}|null|undefined} dropoff
+ * @param {HTMLElement} [edit]
+ */
+export function routeSummary(pickup, dropoff, edit) {
+  return el('section', { className: 'route-choice-summary', 'aria-label': '目前投遞路線' },
+    el('div', { className: 'route-choice-summary__path' },
+      el('div', {}, el('span', {}, edit ? '放件' : '放件地點'),
+        el('strong', {}, pickup?.name ?? '尚未選擇'),
+        !edit && pickup ? el('small', {}, pickup.detail) : null),
+      icon('arrow'),
+      el('div', {}, el('span', {}, edit ? '收件' : '收件地點'),
+        el('strong', {}, dropoff?.name ?? (edit ? '請選擇' : '尚未選擇')),
+        !edit && dropoff ? el('small', {}, dropoff.detail) : null)
+    ), edit
+  );
 }
 
 /** @param {string} label @param {string} value */
