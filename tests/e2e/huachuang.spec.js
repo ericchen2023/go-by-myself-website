@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { expectLeftRoute } from './huachuang-route.js';
 
 test('the selected venue survives a refresh of an exhibition link', async ({ page }) => {
   await page.goto('/?site=huachuang#main-content');
@@ -64,12 +65,14 @@ test('Huachuang selection, both legs and recipient handoff share the same venue'
   await page.getByRole('button', { name: '呼叫車輛' }).click();
   await expect(page.locator('.map-hint')).toHaveText('花創展場 · 側門 → 大門');
   await expect(page.locator('.journey-motion-path')).toHaveAttribute('data-route-signature', 'edge-main-gate-side-gate:r');
+  await expectLeftRoute(page, '側門');
   await expect(page.locator('.vehicle-marker')).toBeVisible();
   await expect(page.locator('.vehicle-marker .vehicle-wheel')).toHaveCount(4);
   await expect(page.locator('.site-header .brand-copy strong')).toHaveText('GoByMyself');
   await page.getByRole('button', { name: '開啟置物艙' }).click({ timeout: 12000 });
   await page.getByRole('button', { name: '確認已放入並關門' }).click();
   await expect(page.locator('.map-hint')).toHaveText('花創展場 · 大門 → 側門');
+  await expectLeftRoute(page, '大門');
   await expect(page.locator('.journey-motion-path')).toHaveAttribute('data-route-signature', 'edge-main-gate-side-gate:f');
   await page.getByRole('link', { name: '前往收件人取件頁' }).click({ timeout: 12000 });
   await expect(page.locator('.pickup-identity')).toContainText('花創展場側門');
