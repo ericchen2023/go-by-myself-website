@@ -1,10 +1,15 @@
-[![GoByMyself 花創展場｜播放 1 分 25 秒的寄件與取件流程影片](docs/assets/film-banner.webp)](https://go-by-myself-website.vercel.app/?site=huachuang#film)
+# GoByMyself · 自走車定點投遞
 
-# GoByMyself
+從網站叫車，到開鎖取件。GoByMyself 讓寄件人在固定站點之間投遞物品，收件人到站後憑一次性取件碼開艙。
 
-**[▶ 觀看流程影片](https://go-by-myself-website.vercel.app/?site=huachuang#film)**　[1080p MP4](https://go-by-myself-website.vercel.app/media/huachuang.mp4) · [繁中字幕](public/media/huachuang.vtt)
+<p>
+  <a href="https://go-by-myself-website.vercel.app/#overview"><img width="49%" src="docs/assets/overview-banner.webp" alt="播放專題介紹，3 分 58 秒。校園自走車，從網站到車端"></a>
+  <a href="https://go-by-myself-website.vercel.app/?site=huachuang#film"><img width="49%" src="docs/assets/film-banner.webp" alt="播放流程展示，1 分 25 秒。花創展場，從大門寄件到側門取件"></a>
+</p>
 
-跟著 85 秒的花創展示影片，從大門寄出文件，在側門憑碼取件。影片使用模擬車輛，觀看時不需登入，也不會派車。
+**[專題介紹 · 03:58](https://go-by-myself-website.vercel.app/#overview)**　網站如何派車？自走車怎麼認路？跟著一份公文，了解雲端、車端與電子鎖如何協作。 [繁中字幕](public/media/overview.vtt)
+
+**[流程展示 · 01:25](https://go-by-myself-website.vercel.app/?site=huachuang#film)**　在花創展場選站叫車、放入文件，沿展場左側送到側門，再憑碼取件。 [繁中字幕](public/media/huachuang.vtt)
 
 校園與花創展場的自走車物品投遞學生專題。專案採 shared-core dual-adapter：展示模式與 production-shaped 模式共用狀態機、驗證、路線圖與 UI projection，但在建置時隔離認證、儲存、通知、telemetry 與 robot adapters。
 
