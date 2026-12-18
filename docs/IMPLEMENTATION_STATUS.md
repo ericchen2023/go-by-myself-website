@@ -1,48 +1,88 @@
-# Implementation status
+[GoByMyself](../README.md)　/　[文件中心](README.md)　/　驗證進度
 
-更新日期：2026-09-02。這份文件區分「程式已落地」、「hosted staging 已驗證」與「真車／正式營運已核准」，避免把網站上線誤稱為校園實機可用。
+# 驗證進度與上線條件
 
-## 已實作與已取得的證據
+**2026-12-18 核對** · [公開展示](https://go-by-myself-website.vercel.app/) · [連線測試](https://go-by-myself-website-git-staging-hsuanisgay.vercel.app/)
 
-| Scope | Maturity | Evidence |
-|---|---|---|
-| Foundation / UI | IMPLEMENTED + LIVE QA VERIFIED | Vite/Vanilla JS、checked JS、demo/production-shaped 兩種 build、GoByMyself 專案標誌、responsive/a11y baseline；Step 2／3 首屏層級、四站路網、人社一館／二館短支線、行駛中路線優先、有限首頁動態與 reduced-motion 已完成桌機／390px／320px rendered review，console/page error 為 0；production shell regression test 保證不輸出 `null`，staging 不再宣稱 simulator |
-| Canonical route | IMPLEMENTED | `contracts/route-graph.v5.json` 是單一資料來源；四站、version/checksum、edge 與 SVG geometry 由 CI 核對。v5 改用實測道路中心線（`routes_site/pass_spine.csv`）：四站沿單一走廊 LIBRARY–HSS2–HSS1–ADMIN，三條帶折線幾何的邊，每條示教路線對應一條邊。v4 的主幹＋分支拓撲會讓 LIBRARY→ADMIN 略過兩個人社站，車子被畫在沒走過的路段上 |
-| Second site: 花創展場 | STAGING CATALOGUE VERIFIED / PHYSICAL NOT APPROVED | 2026-12-18 唯讀核對 staging。兩個方向 `HC_MAIN_SIDE` 和 `HC_SIDE_MAIN` 已列在站點配對中，示教時間仍為空，實體對應皆未核准。本機前端可切換校園與花創展場，展示模式提供雙向流程。連線版使用伺服器提供的配對。大門與側門之間的路徑採用 `contracts/route-graph.huachuang-v1.json`，跨場地下單由 DB 拒絕。 |
-| Exhibition demo | IMPLEMENTED + HOSTED | Zero-secret、fake clock、八步 sender/recipient、robot 離線仍可展示；Vercel `main` 保持 demo artifact |
-| Hosted staging control plane | HOSTED | 2026-12-18 核對 Supabase `go-by-myself-staging` 與 repository 各有 32 筆 migration。站點清單回傳校園 8 組、花創 2 組配對。前端以原有匿名 RPC 驗證讀取，未派車。先前 hosted pgTAP 執行紀錄為第 28 筆 migration 前的 93 項。 |
-| Hosted staging frontend | HOSTED + CONFIG READY | Vercel `staging` branch固定網址：<https://go-by-myself-website-git-staging-hsuanisgay.vercel.app>；branch-scoped public config指向staging Supabase並已啟用Google CTA，`main`與其他Preview不取得staging設定 |
-| Auth boundary | HOSTED CONFIG READY / LIVE E2E PENDING | 前端已移除`hd`提示與email登入fallback；Google External app已發布，Supabase provider與auth migration已啟用；trusted RPC要求Google identity與`email_verified=true`。首次登入、再次登入與session resume仍需一般Google帳號live E2E |
-| Robot contract v2 | IMPLEMENTED + UNIT VERIFIED | Command/telemetry/event JSON Schema、正反 fixtures、checksum/leg/expiry/state 驗證；v1 只保留 legacy fixture |
-| Route jobs | IMPLEMENTED + DB VERIFIED | Route job/legs、多段狀態、30 分鐘起跑期限、未 accepted 過期回復、terminal reservation release 已由 hosted pgTAP 驗證 |
-| Taught-route safety | IMPLEMENTED + HOSTED | UI只提供車端已示教且可服務的站點配對；車輛目前位置可獨立於delivery projection保存；route command使用實際示教leg ID。三項均已在hosted staging |
-| Telemetry ingest | HOSTED HTTP VERIFIED | 單一 transactional RPC、server received time、boot/sequence ordering、last-known-good 與 safe projection；hosted v2 idle telemetry 回 202 並更新 online/current，錯 schema 回 422 |
-| Private Realtime | DB AUTH VERIFIED / WIRE PENDING | `delivery:{id}` 與 `route-validation:{id}` topic policies、10s/60s reconciliation 已由 pgTAP 驗證；真實 authenticated WebSocket reconnect/resync 仍待 synthetic account E2E |
-| Node simulator gateway | IMPLEMENTED + UNIT VERIFIED | DISPATCH 背景執行、CANCEL 可並行、durable dedup、telemetry v2、production simulator fail closed |
-| Jetson Python agent | CONTRACT HARNESS | 新增不取command、不接hardware的read-only連線預檢；既有outbound poller、背景command executor、durable ledger、CANCEL並行、v2 fixtures；Aurora/ROS hardware adapter尚未實作 |
-| Operator route validation | IMPLEMENTED UI / CAPABILITY OFF | 四站 dynamic map、state/SLAM/connectivity/leg/lateral/voltage、folded diagnostics、安全停止要求；`routeValidationEnabled=false`，無 PII、無 delivery completion |
-| Edge Functions | HOSTED HTTP VERIFIED | `delivery-intent`（platform JWT）、`pickup`（public credential flow）、`robot-api`（per-client constant-time token）均 ACTIVE；GBM-01交接token已於2026-08-31輪替，read-only state preflight 200且scope一致；錯 token 401、跨車 403、pickup generic 404、CORS exact-origin 204 |
-| Repository governance | ENABLED | `main` 與 `staging` 都要求 PR、strict `quality/browser/database/edge-contract` checks、linear history 與 conversation resolution；enforce admins，禁止 force-push 與 deletion |
-| Vercel deployment protection | ENABLED + AUTOMATION BYPASS VERIFIED | Standard Protection維持開啟；CI／E2E專用bypass只存GitHub Actions secret，header對staging health實測通過，不提供給browser bundle或車端 |
-| Tests | IMPLEMENTED BASELINE | 126 Vitest、26 Playwright/axe（另3個依環境或project刻意skip）、10 Python unittest、5 Deno runtime tests、repository／GitHub database baseline 131個pgTAP、hosted staging baseline 93個pgTAP（第28–30筆之前）；normal-motion專案另外驗證首頁動態只跑一次、兩條人社支線存在、車輛沿SVG路線移動、方向流光有限次且不使用`transition: all`；另有contract/build/boundary/bundle、protected staging health與production shell E2E |
+公開展示可走完寄件和取件。連線測試站已部署新版介面，已驗證服務健康狀態與登入前畫面。**實車移動、載物投遞與正式營運均未核准。**
 
-## 尚未取得的驗證證據
+## 各階段能做什麼
 
-- Hosted Realtime真實WebSocket、sender/recipient不同browser contexts與reconnect/version dedup尚未完成；目前不能宣稱完整integration-ready staging GO。
-- Public Google OAuth的程式、Google client、External發布、Supabase provider、hosted migration與staging branch flag已完成；尚缺一般Google帳號的首次註冊／再次登入／session resume live E2E。
-- 投遞用SMS/email notification provider、provider receipt、正式support owner、privacy/legal review尚未完成；這與已設定的Auth登入信SMTP是兩套不同服務。
-- A／B／C／D 到四個公開站點的正式 mapping 全部是 `unapproved`，`route_validation_enabled=false`；server 會拒絕建立真車 route job。
-- Python agent只有read-only連線預檢與dry-run adapter；沒有Aurora S map switch、ROS1 taught-route replay、真實telemetry或client certificate rotation。
-- 沒有置物艙、門鎖、item sensor、QR scanner 或 remote emergency stop，因此真實投遞維持 NO-GO。
-- Operator workspace 不是完整營運 console；custody、door、incident assignment 與 alert owner 仍待後續 phase。
-- Repository 目前為 public；secret 值只存在 Supabase encrypted secrets 與車端安全交付管道，不得寫入 GitHub 或文件。
+**公開展示可體驗。** 成果展前請用現場設備跑一次[完整流程](DEMO.md)。
 
-## Phase gate
+**連線測試局部通過。** 還要驗證 Google 實際登入、Realtime 斷線重連，並用兩個瀏覽器分別操作寄件與取件。
 
-| Phase | Current result |
-|---|---|
-| Exhibition Demo | SOFTWARE + HOSTED GO CANDIDATE；仍需成果展設備現場 smoke |
-| Production-shaped staging | HOSTED CONTROL-PLANE READY / FULL E2E PENDING；DB、RLS、Edge、Vercel、robot HTTP與public Google OAuth hosted設定已完成，Google帳號live journey、Realtime與multi-context E2E未完成 |
-| Supervised route validation | NO-GO；mapping、hardware adapter、現場 owner、實體 e-stop、client TLS 與八方向 drill 未完成 |
-| Full physical delivery | NO-GO；compartment/door/sensor/custody 缺失 |
-| Limited Production Pilot | NO-GO；校方、privacy、provider、incident 與 physical evidence 未完成 |
+以下三個階段均為 **NO-GO**。
+
+| 階段 | 尚缺的驗收 |
+| --- | --- |
+| 空載測試 | 站點對照、車端硬體介面、用戶端憑證、現場監督、實體急停及八個校園方向的逐段驗證 |
+| 實車載物 | 置物艙、門鎖、物品感測器、保管與異常交還證據 |
+| 正式試行 | 校方、隱私與營運核准，通知服務、事件通報與實車驗收 |
+
+## 這次版本的證據
+
+| 環境 | 核對版本 | 驗證範圍 |
+| --- | --- | --- |
+| `main` · 公開展示 | [08c072a · PR #78](https://github.com/ericchen2023/go-by-myself-website/pull/78) | 花創桌機、校園手機版皆完成模擬寄件、取件與返回寄件進度 |
+| `staging` · 連線測試 | [e7e32fa · PR #79](https://github.com/ericchen2023/go-by-myself-website/pull/79) | 同一套前端。保留 Vercel 存取保護、Google 登入和獨立 Supabase 設定 |
+| Supabase 測試資料庫 | `go-by-myself-staging` | 唯讀核對站點配對與 migration 紀錄，未送出派車指令 |
+
+### 自動化檢查
+
+以下數字對應[這次的 main CI](https://github.com/ericchen2023/go-by-myself-website/actions/runs/50321242348)與[連線站驗證](https://github.com/ericchen2023/go-by-myself-website/actions/runs/50321503675)。重跑方式見[測試指南](TESTING.md)。
+
+| 工作 | 結果 | 涵蓋範圍 |
+| --- | --- | --- |
+| [quality](https://github.com/ericchen2023/go-by-myself-website/actions/runs/50321242348/job/155224412998) | Vitest 154 項、Python 14 項通過 | 型別、契約、車端預檢、文件、建置、依賴隔離與檔案大小 |
+| [browser](https://github.com/ericchen2023/go-by-myself-website/actions/runs/50321242348/job/155224413033) | 41 項通過，3 項依測試設定略過 | Chromium、手機版面、鍵盤、axe、雙場地地圖與動態 |
+| [database](https://github.com/ericchen2023/go-by-myself-website/actions/runs/50321242348/job/155224412917) | pgTAP 139 項通過 | CI 從空資料庫重建，含 RLS 28 項與路線整合 111 項 |
+| [edge-contract](https://github.com/ericchen2023/go-by-myself-website/actions/runs/50321242348/job/155224412473) | Deno 8 項通過 | 三個 Edge Functions 型別、環境設定與車端契約 |
+| [Staging verification](https://github.com/ericchen2023/go-by-myself-website/actions/runs/50321503675) | 健康檢查及 2 項瀏覽器測試通過 | 受保護站點的健康狀態、品牌、登入入口與展示隔離 |
+
+這次 gzip 結果為展示版 JS 33.8 KiB、連線版 JS 89.7 KiB，兩者 CSS 均為 14.1 KiB。各版本上限為 JS 150 KiB、CSS 30 KiB。
+
+### 分支和資料庫版本
+
+- `main` 與已部署的 Supabase 測試資料庫各有 **32 筆** migration。`staging` 分支有 **31 筆**，少了[收件人開艙指令修正](../supabase/migrations/20261217000000_recipient_open_command_matches_the_contract.sql)。比較分支或重建環境時請分開核對。
+- 測試站資料庫最近留存的完整 pgTAP 紀錄為 **93 項**，執行於第 28 筆 migration 之前。仍需補跑目前版本。上表的 139 項僅適用於 CI 資料庫。
+- 2026-11-06 已在測試資料庫套用實際路段 ID、移除學校網域限制、車輛未回應時的取消收尾。後續加入花創場地及收件開艙修正。
+
+## 路線與實車權限
+
+`get_serviceable_stop_pairs` 回傳的是**可選的起訖配對**。它不會驗證現場示教時間或核准實車移動。
+
+| 場地 | 網站讀取結果 | 車端狀態 |
+| --- | --- | --- |
+| [校園四站](../contracts/route-graph.v5.json) | 8 組有方向的配對 | [A–D 對照](../contracts/physical-route-manifest.v1.json)仍未核准，空載路線驗證關閉 |
+| [花創展場](../contracts/route-graph.huachuang-v1.json) | 大門、側門雙向共 2 組 | `HC_MAIN_SIDE`、`HC_SIDE_MAIN` 的 `taught_at` 仍空白，[實體對照](../contracts/physical-route-manifest.huachuang.v1.json)未核准 |
+
+兩個場地使用獨立路線圖，資料庫拒絕跨場地投遞。車輛可以獨立保存目前位置。路線工作使用實際路段 ID，建立工作仍受車輛能力與實體對照檢查限制。
+
+## 已驗證的功能與限制
+
+| 範圍 | 已有證據 | 還缺什麼 |
+| --- | --- | --- |
+| 介面 | 雙行與橫式字標、四輪車、兩場地、行駛追蹤、減少動態。已有桌機、390 px 與 320 px 檢查 | 真機觸控、讀屏和實際縮放驗收 |
+| 身分 | Google External 與 Supabase provider 已設定。資料庫要求 Google 身分和 `email_verified=true`，允許跨網域，已核對匿名拒絕及登入授權 | 一般帳號首次登入、再次登入與工作階段恢復 |
+| 即時更新 | 已驗證私人頻道權限、版本比對與逾時邏輯 | 真實登入後的 WebSocket、重連同步及不同分頁間的收件流程 |
+| 路線工作 | 已驗證多段工作、30 分鐘起跑期限、未接受即過期的復原及終態釋放車輛 | 受監督的實車回報和安全演練 |
+| 遙測 | 伺服器記錄收件時間，依開機識別與序號處理延遲資料，保留最後可信位置 | 真車定位、地圖切換與路線重播 |
+| 車端 | v2 規格及正反例、Node 模擬器、Python 唯讀預檢與 dry-run，支援背景執行、取消和持久化去重 | Aurora／ROS 介面、實際遙測、用戶端憑證及輪替 |
+| 操作員 | 校園四站驗證介面提供車況、連線、定位、路段、偏移、電壓與要求安全停止 | `routeValidationEnabled=false`。尚缺保管、艙門、事件指派、警報負責人及現場程序 |
+| 通知 | 展示版可模擬通知，Supabase Auth 保留既有 SMTP 設定 | 投遞用簡訊或 Email 服務、送達回執、支援窗口及隱私審查 |
+
+### 先前的連線測試紀錄
+
+2026-08-31 的測試使用限定單車權限的 `GBM-01`。交接憑證已輪替，以下只記錄結果。2026-09-01 完成 Google 登入設定。
+
+| 介面 | 當時觀察到的回應 |
+| --- | --- |
+| `robot-api` | 輪替後讀取本車狀態 `200`，身分不符 `401`，跨車 `403` |
+| 遙測 v2 | 合法閒置回報 `202`，更新為 `idle / online`。錯誤版本 `422` |
+| `pickup` | 指定來源的跨域預檢 `204`，不存在的公開編號取得通用 `404` |
+| `delivery-intent` | 缺少登入權杖時由平台拒絕，回傳 `401` |
+
+---
+
+[重跑驗證](TESTING.md)　·　[部署與回復](DEPLOYMENT.md)　·　[實車核准條件](ROBOT_INTEGRATION_V2.md#實車啟用條件)

@@ -1,35 +1,37 @@
-# 專案文件索引
+[GoByMyself](../README.md)　/　文件中心
 
-這裡是 `GoByMyself` 的技術文件入口。先依工作目的選文件；不要把 demo／contract-ready／hosted staging／真車驗證混成同一成熟度。
+# GoByMyself 文件中心
 
-## 接手與目前狀態
+第一次看專案，可以從[花創展場](https://go-by-myself-website.vercel.app/?site=huachuang)開始。接手網站或車端前，先確認[各環境的驗證進度](IMPLEMENTATION_STATUS.md)。
 
-- [目前完成度與 NO-GO](IMPLEMENTATION_STATUS.md)：已落地、已由 CI 證明與仍待外部證據的範圍。
-- [車端電腦 AI 技術交接](VEHICLE_PC_AI_HANDOFF.md)：另一台可連車輛電腦的第一份必讀文件，含從零clone、scoped token輪替、read-only Supabase連線預檢與可直接交給當地AI的prompt。
-- [Robot integration questionnaire](ROBOT_QUESTIONNAIRE.md)：實機前 30 題盤點與證據清單。
-- Hosted staging入口：<https://go-by-myself-website-git-staging-hsuanisgay.vercel.app>；目前為control-plane驗證環境，不代表真車或正式營運GO。
+## 依工作找文件
 
-## 架構與契約
+| 我想做什麼 | 建議閱讀順序 |
+| --- | --- |
+| 現場展示一次完整投遞 | [展示指南](DEMO.md) → [切換異常情境](DEMO.md#試試異常情境) |
+| 修改介面或地圖 | [設計系統](../DESIGN.md) → [架構決策](ARCHITECTURE.md) → [瀏覽器測試](TESTING.md#瀏覽器與無障礙) |
+| 驗證連線版或準備發布 | [驗證進度](IMPLEMENTATION_STATUS.md) → [測試指南](TESTING.md) → [部署與回復](DEPLOYMENT.md) |
+| 接手 Jetson 或車端電腦 | [車端交接](VEHICLE_PC_AI_HANDOFF.md) → [現場盤點表](ROBOT_QUESTIONNAIRE.md) → [車端整合](ROBOT_INTEGRATION_V2.md) |
+| 排查異常或通報問題 | [異常處理手冊](RUNBOOKS.md) → [安全與私下通報](../SECURITY.md) |
 
-- [Architecture decisions](ARCHITECTURE.md)：shared core、trusted transition、route job 與安全邊界。
-- [Robot integration v2](ROBOT_INTEGRATION_V2.md)：contract ownership、staging 順序與 physical GO gate。
-- [Gateway 說明](../gateway/README.md)：Node simulator／gateway trust boundary。
-- [Jetson Python agent](../gateway/python_agent/README.md)：outbound dry-run harness 與尚缺的硬體能力。
+## 兩個場地，各自一份路線圖
 
-## 開發、驗證與發布
+<p align="center">
+  <img src="assets/campus-map.png" width="48%" alt="校園地圖，車輛前往圖資中心，收件站為行政大樓">
+  <img src="assets/huachuang-map.png" width="48%" alt="花創展場地圖，車輛從側門前往大門">
+</p>
 
-- [Testing](TESTING.md)：本機、瀏覽器、database、Edge 與 physical acceptance。
-- [Deployment and rollback](DEPLOYMENT.md)：環境隔離、發布順序與回復策略。
-- [Operational runbooks](RUNBOOKS.md)：offline、off-route、ACK、credential 與 custody 處置。
-- [Security policy](../SECURITY.md)：漏洞回報、PII／secret 與安全基線。
+- **[校園](https://go-by-myself-website.vercel.app/?site=campus)**　圖資中心、人社二館、人社一館、行政大樓。查閱[四站路線圖](../contracts/route-graph.v5.json)與[實體對照表](../contracts/physical-route-manifest.v1.json)。
+- **[花創展場](https://go-by-myself-website.vercel.app/?site=huachuang)**　大門與側門可雙向展示。查閱[兩站路線圖](../contracts/route-graph.huachuang-v1.json)與[實體對照表](../contracts/physical-route-manifest.huachuang.v1.json)。
 
-## 介面與品牌
+兩張圖都擷取自展示版。連線版依伺服器回傳的配對提供選項。實車需另行確認示教紀錄、路段對照及現場安全條件。
 
-- [Design system](../DESIGN.md)：視覺、地圖、動態、responsive 與無障礙規則。
-- [Project guidance](../CLAUDE.md)：修改程式時必須遵守的專案規則。
+## 維護參考
 
-## 建議閱讀順序
+| 範圍 | 文件與原始碼 |
+| --- | --- |
+| 程式規範與自動檢查 | [專案指引](../CLAUDE.md) · [測試](../tests/) · [工具腳本](../scripts/) · [GitHub Actions](../.github/workflows/) |
+| 網站與資料層 | [共用程式](../src/) · [展示版](../src/demo/) · [連線版](../src/production/) · [資料庫與 Edge Functions](../supabase/) |
+| 車端與模擬器 | [通訊契約及測試資料](../contracts/) · [Node Gateway](../gateway/README.md) · [Jetson Python agent](../gateway/python_agent/README.md) |
 
-- 網站開發：`README → DESIGN → ARCHITECTURE → TESTING`。
-- Staging owner：`IMPLEMENTATION_STATUS → DEPLOYMENT → ROBOT_INTEGRATION_V2 → RUNBOOKS`。
-- 車端 AI／工程師：`VEHICLE_PC_AI_HANDOFF → ROBOT_QUESTIONNAIRE → ROBOT_INTEGRATION_V2 → contracts/`。
+更新測試數字或部署紀錄時，請把日期、版本與證據放在[驗證進度](IMPLEMENTATION_STATUS.md)，並執行 `npm run docs:check` 核對連結與車端版本。公開文件請使用虛構資料。

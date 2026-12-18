@@ -1,17 +1,35 @@
-# Security policy
+[GoByMyself](README.md)　/　[文件中心](docs/README.md)　/　安全政策
 
-本 repository 目前是學生專題 software/demo，尚未獲准處理真實校園 PII 或控制移動中的車輛。請勿在 public issue 貼上姓名、電話、email、OAuth token、pickup code/QR、authorization header、robot certificate/private key 或 precise telemetry。
+# 安全與私下通報
 
-## Reporting
+GoByMyself 是學生專題，目前僅供展示與受控測試。尚未獲准處理真實校園個資或控制移動中的車輛。
 
-正式 staging 前需指定私人 security contact 與 incident channel。尚未指定時，請直接聯絡 project owner/advisor，不要公開可利用細節。
+## 發現問題時
 
-## Baseline
+1. **私下聯絡專案負責人或指導老師。** 專用安全聯絡窗口與事件通報管道仍待指定。請勿在公開 issue 或 PR 張貼可利用的漏洞細節。
+2. 提供受影響的版本、環境、時間、影響範圍與已去識別化的重現步驟。請以虛構資料重現。
+3. 若發現憑證外洩，由負責人立即撤銷或輪替，確認舊憑證失效，保留最少必要的事件紀錄並檢查歷史版本。
+4. 若涉及車輛、艙門或物品保管，依[異常處理手冊](docs/RUNBOOKS.md)通知現場負責人。網站取消命令無法取代實體急停。
 
-- Web/PII：OWASP ASVS 5 Level 2＋STRIDE。
-- Database：deny-by-default RLS、event-intent RPC、optimistic version、idempotency、append-only evidence。
-- Robot：scoped identity、TLS、assignment/expiry/state checks、persistent command dedup。
-- Credential：40-bit human code、256-bit QR、HMAC digest、expiry、attempt/rate limits、single-use。
-- Physical safety：獨立 hazard review；一般 Web cancel 不取代 emergency stop。
+## 公開前先移除
 
-Production secrets不得進 browser、demo process、source control、logs或 robot image。發現 secret後應立即 revoke/rotate，保存最小 incident evidence並執行 history scan。
+| 類別 | 不得公開的內容 |
+| --- | --- |
+| 個人資料 | 姓名、電話、Email、可識別收件人的畫面及投遞紀錄 |
+| 登入與取件 | OAuth 權杖、Authorization 標頭、真實取件碼和 QR 圖像 |
+| 系統與車端 | 伺服器密鑰、部署保護密鑰、單車權杖、車端憑證與私鑰 |
+| 位置與診斷 | 精準座標、原始遙測、可辨識車位與內網的紀錄 |
+
+以上同樣適用於提交歷史、截圖、影片、測試報告及日誌。伺服器密鑰不得進入瀏覽器、展示程序、車端映像或版本控制。
+
+## 安全設計基準
+
+以下為設計及驗收目標。實際覆蓋範圍以[驗證進度](docs/IMPLEMENTATION_STATUS.md)為準。
+
+- **網站與個資**　以 OWASP ASVS 5 Level 2 和 STRIDE 檢視權限、威脅與資料暴露。
+- **資料庫**　RLS 預設拒絕。以意圖 RPC、版本比對、請求去重及只追加的證據紀錄推進狀態。
+- **車端**　單車身分、TLS、指派與期限檢查、狀態前置條件及持久化命令去重。
+- **取件**　40 位元人工輸入碼、HMAC 摘要、時效、嘗試次數與頻率限制、單次使用。QR 規格為 256 位元，預設關閉。
+- **實體安全**　另做危害審查與有人監督的現場驗證。
+
+[架構決策](docs/ARCHITECTURE.md)　·　[部署與密鑰位置](docs/DEPLOYMENT.md)　·　[車端驗證](docs/ROBOT_INTEGRATION_V2.md)
