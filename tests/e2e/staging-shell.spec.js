@@ -25,7 +25,12 @@ test.describe('protected production-shaped staging', () => {
     await expectLeftRoute(page, '側門');
 
     await page.getByRole('button', { name: /觀看影片/ }).click();
-    await expect(page.locator('#film video')).toHaveJSProperty('duration', 85);
+    const gallery = page.locator('#film');
+    await expect(gallery.locator('video')).toHaveJSProperty('duration', 238);
+    await expect(gallery.locator('video')).toHaveJSProperty('paused', false);
+    await gallery.getByRole('button', { name: '流程展示', exact: false, pressed: false }).click();
+    await gallery.locator('.film-cover').click();
+    await expect(gallery.locator('video')).toHaveJSProperty('duration', 85);
     await expect(page.locator('#film video')).toHaveJSProperty('paused', false);
     await expect(page.getByRole('button', { name: '使用 Google 帳號登入' })).toBeEnabled();
   });
