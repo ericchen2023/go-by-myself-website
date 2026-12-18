@@ -6,11 +6,11 @@
 
 | Scope | Maturity | Evidence |
 |---|---|---|
-| Foundation / UI | IMPLEMENTED + LIVE QA VERIFIED | Vite/Vanilla JS、checked JS、demo/production-shaped 兩種 build、Go by myself 專案標誌、responsive/a11y baseline；Step 2／3 首屏層級、四站路網、人社一館／二館短支線、行駛中路線優先、有限首頁動態與 reduced-motion 已完成桌機／390px／320px rendered review，console/page error 為 0；production shell regression test 保證不輸出 `null`，staging 不再宣稱 simulator |
+| Foundation / UI | IMPLEMENTED + LIVE QA VERIFIED | Vite/Vanilla JS、checked JS、demo/production-shaped 兩種 build、GoByMyself 專案標誌、responsive/a11y baseline；Step 2／3 首屏層級、四站路網、人社一館／二館短支線、行駛中路線優先、有限首頁動態與 reduced-motion 已完成桌機／390px／320px rendered review，console/page error 為 0；production shell regression test 保證不輸出 `null`，staging 不再宣稱 simulator |
 | Canonical route | IMPLEMENTED | `contracts/route-graph.v5.json` 是單一資料來源；四站、version/checksum、edge 與 SVG geometry 由 CI 核對。v5 改用實測道路中心線（`routes_site/pass_spine.csv`）：四站沿單一走廊 LIBRARY–HSS2–HSS1–ADMIN，三條帶折線幾何的邊，每條示教路線對應一條邊。v4 的主幹＋分支拓撲會讓 LIBRARY→ADMIN 略過兩個人社站，車子被畫在沒走過的路段上 |
-| Second site: 花創展場 | IMPLEMENTED / NOT TAUGHT / NOT YET ON HOSTED | 獨立場地 `huachuang`：`contracts/route-graph.huachuang-v1.json`，兩站（大門 `MAIN_GATE`、側門 `SIDE_GATE`）、一條繞展場的邊，兩段路線大門→側門、側門→大門（車端 leg `HC_MAIN_SIDE`／`HC_SIDE_MAIN`，未簽核）。每個場地各一張 active graph（`route_graph_one_active_per_site`），兩張圖之間沒有任何邊或站點配對，跨場地下單由 DB 拒絕。寄件第一步在有兩個以上可服務場地時顯示場地選擇；demo 只提供校園。車上還沒有花創的 `.stcm` 與 plan |
+| Second site: 花創展場 | STAGING CATALOGUE VERIFIED / PHYSICAL NOT APPROVED | 2026-12-18 唯讀核對 staging。兩個方向 `HC_MAIN_SIDE` 和 `HC_SIDE_MAIN` 已列在站點配對中，示教時間仍為空，實體對應皆未核准。本機前端可切換校園與花創展場，展示模式提供雙向流程。連線版使用伺服器提供的配對。大門與側門之間的路徑採用 `contracts/route-graph.huachuang-v1.json`，跨場地下單由 DB 拒絕。 |
 | Exhibition demo | IMPLEMENTED + HOSTED | Zero-secret、fake clock、八步 sender/recipient、robot 離線仍可展示；Vercel `main` 保持 demo artifact |
-| Hosted staging control plane | HOSTED | Supabase `go-by-myself-staging`（project ref `aiuajbflpwdzkaeeocab`，Tokyo）已套用30個immutable migrations（2026-11-06補上第29、30筆），hosted pgTAP最近一次完整執行為93項（在第28–30筆之前）；v5 route active、4個visible stops、0個approved physical legs。repository同為30個migrations／131個pgTAP（RLS 28＋route integration 103） |
+| Hosted staging control plane | HOSTED | 2026-12-18 核對 Supabase `go-by-myself-staging` 與 repository 各有 32 筆 migration。站點清單回傳校園 8 組、花創 2 組配對。前端以原有匿名 RPC 驗證讀取，未派車。先前 hosted pgTAP 執行紀錄為第 28 筆 migration 前的 93 項。 |
 | Hosted staging frontend | HOSTED + CONFIG READY | Vercel `staging` branch固定網址：<https://go-by-myself-website-git-staging-hsuanisgay.vercel.app>；branch-scoped public config指向staging Supabase並已啟用Google CTA，`main`與其他Preview不取得staging設定 |
 | Auth boundary | HOSTED CONFIG READY / LIVE E2E PENDING | 前端已移除`hd`提示與email登入fallback；Google External app已發布，Supabase provider與auth migration已啟用；trusted RPC要求Google identity與`email_verified=true`。首次登入、再次登入與session resume仍需一般Google帳號live E2E |
 | Robot contract v2 | IMPLEMENTED + UNIT VERIFIED | Command/telemetry/event JSON Schema、正反 fixtures、checksum/leg/expiry/state 驗證；v1 只保留 legacy fixture |

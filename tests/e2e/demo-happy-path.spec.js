@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 test('complete deterministic sender and recipient demo', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '校園自走車投遞網站' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '自走車定點投遞' })).toBeVisible();
   await expect(page.getByText('學生專題，非官方服務').first()).toBeVisible();
   await page.getByRole('button', { name: '進入展示流程' }).click();
 
@@ -30,19 +30,24 @@ test('complete deterministic sender and recipient demo', async ({ page }) => {
 
   await page.getByRole('button', { name: '開啟置物艙' }).click();
   await expect(page.getByRole('heading', { name: '請放入物品' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.status-actions')).not.toContainText('null');
   await page.getByRole('button', { name: '確認已放入並關門' }).click();
   await expect(page.getByRole('heading', { name: '取件憑證已啟用' })).toBeVisible({ timeout: 15_000 });
   // 取件碼是收件人的鑰匙：信寄得出去時，寄件人畫面上不該出現它。
   await expect(page.getByText('DEMO 4826', { exact: true })).toHaveCount(0);
 
   await page.getByRole('link', { name: '前往收件人取件頁' }).click();
+  await expect(page).toHaveTitle('安全取件｜GoByMyself');
+  await expect(page.locator('.recipient-header .brand-copy small')).toHaveText('GoByMyself 學生專題');
   await expect(page.getByRole('heading', { name: '確認站點與車輛後取件' })).toBeVisible();
   await expect(page.getByText('DEMO 4826', { exact: true })).toBeVisible();
-  await page.getByLabel('一次性人類取件碼').fill('DEMO 4826');
+  await expect(page.locator('.demo-code-callout')).not.toContainText('較長');
+  await page.getByLabel('一次性取件碼').fill('DEMO 4826');
   await page.getByRole('button', { name: '驗證並開啟收件艙' }).click();
   await expect(page.getByRole('heading', { name: '艙門已確認開啟' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: '模擬物品已取出並關門' }).click();
-  await expect(page.getByRole('heading', { name: '取件完成' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: '取件完成', exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.readiness, #pickup-code, .demo-code-callout')).toHaveCount(0);
   await page.getByRole('link', { name: '返回寄件進度' }).click();
   await expect(page.locator('.stepper')).toContainText('步驟 8 / 8');
   await expect(page.getByRole('heading', { name: '物品已由收件人取走' })).toBeVisible();

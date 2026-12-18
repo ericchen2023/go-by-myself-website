@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createRouteSelector } from '../../src/map/map-view.js';
+import { createRoutePreview, createRouteSelector } from '../../src/map/map-view.js';
 import {
   assertRouteGraphIntegrity,
   DEFAULT_SITE_ID,
@@ -75,6 +75,19 @@ describe('two sites that never share a road', () => {
 });
 
 describe('a map draws one site only', () => {
+  it('has two wheels per side in the illustration and both site previews', () => {
+    const artwork = new DOMParser().parseFromString(readFileSync('src/app/rover.svg', 'utf8'), 'image/svg+xml');
+    for (const side of ['near', 'far']) {
+      expect(artwork.querySelectorAll(`#${side}-wheels use[href="#tire"]`)).toHaveLength(2);
+    }
+    for (const site of SITES) {
+      const wheels = [...createRoutePreview(site.id).querySelectorAll('.vehicle-wheel')];
+      expect(wheels).toHaveLength(4);
+      expect(new Set(wheels.map((wheel) => wheel.getAttribute('x'))).size).toBe(2);
+      expect(new Set(wheels.map((wheel) => wheel.getAttribute('y'))).size).toBe(2);
+    }
+  });
+
   it('draws Huachuang alone once a gate is chosen', () => {
     const node = createRouteSelector({ id: 'hc', label: '測試', pickupCode: 'MAIN_GATE', interactive: true });
     expect(codes(node, '.map-stop')).toEqual(['MAIN_GATE', 'SIDE_GATE']);
@@ -94,4 +107,15 @@ describe('a map draws one site only', () => {
     const node = createRouteSelector({ id: 'switch', label: '測試', siteId: 'huachuang', interactive: true });
     expect(codes(node, '.map-stop')).toEqual(['MAIN_GATE', 'SIDE_GATE']);
   });
+});
+
+it('hides a stale vehicle and route from a different venue', () => {
+  const node = createRouteSelector({
+    id: 'separate', label: '測試', siteId: 'huachuang', interactive: false,
+    activeRouteParts: shortestRoute('LIBRARY', 'ADMIN'),
+    vehiclePosition: { segmentId: 'edge-hss2-hss1', progress: 0.5 }
+  });
+  expect(node.querySelector('.vehicle-marker')).toBeNull();
+  expect(node.querySelector('.journey-motion-path')).toBeNull();
+  expect(edgeIds(node)).toEqual(['edge-main-gate-side-gate']);
 });

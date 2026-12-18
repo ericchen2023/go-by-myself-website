@@ -72,6 +72,7 @@ describe('what the sender is told while a vehicle is on its way', () => {
     expect(driving.title).toBe('車輛行駛中');
     // 進度是整趟的比例，不是當前那一條邊的 —— 車在邊上走了 90%，整趟才 42%。
     expect(driving.metrics.progressPercent).toBe(42);
+    expect(driving.metrics.progressLabel).toBe('到放件地點的進度');
   });
 
   it('reports progress along the whole journey, not the current edge', () => {

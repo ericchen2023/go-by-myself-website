@@ -1,5 +1,7 @@
 import { el } from '../app/dom.js';
-import { DEFAULT_SITE_ID, DELIVERY_LOCATIONS, SITES, edgesForSite, locationsForSite, nodesForSite, pointAlongEdge, shortestRoute, siteById, siteOfCode } from './route-graph.js';
+import { icon } from '../app/icon.js';
+import hallArtwork from './huachuang.svg';
+import { DEFAULT_SITE_ID, SITES, edgesForSite, locationsForSite, nodesForSite, pointAlongEdge, shortestRoute, siteById, siteOfCode } from './route-graph.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const nodeById = new Map(SITES.flatMap((site) => nodesForSite(site.id)).map((node) => [node.id, node]));
@@ -26,37 +28,25 @@ const STOP_APPROACHES = Object.freeze({
 
 const STOP_LABELS = Object.freeze({
   LIBRARY: { x: 128, y: 354, anchor: 'middle' },
-  HSS2: { x: 430, y: 546, anchor: 'middle' },
-  HSS1: { x: 695, y: 450, anchor: 'middle' },
+  HSS2: { x: 430, y: 570, anchor: 'middle' },
+  HSS1: { x: 695, y: 474, anchor: 'middle' },
   ADMIN: { x: 887, y: 94, anchor: 'middle' },
-  MAIN_GATE: { x: 430, y: 84, anchor: 'middle' },
-  SIDE_GATE: { x: 430, y: 584, anchor: 'middle' }
+  MAIN_GATE: { x: 430, y: 68, anchor: 'middle' },
+  SIDE_GATE: { x: 430, y: 606, anchor: 'middle' }
 });
 
-/**
- * Presentation-only context drawn under a site's route: the exhibition hall
- * the Huachuang route runs around, with its two gates as gaps in the wall.
- * It carries no contract meaning — positions still come only from edges.
- */
-const SITE_LANDMARKS = Object.freeze({
-  huachuang: Object.freeze({
-    label: { x: 410, y: 335, text: '展場' },
-    walls: Object.freeze([
-      'M 395 180 H 190 V 470 H 395',
-      'M 465 180 H 690 V 470 H 465'
-    ])
-  })
-});
-
+// Decorative context behind the two gates. Only the graph supplies geometry.
 /** @param {SVGSVGElement} svg @param {string} siteId */
 function appendSiteLandmarks(svg, siteId) {
-  const landmark = SITE_LANDMARKS[siteId];
-  if (!landmark) return;
+  if (siteId !== 'huachuang') return;
   const layer = svgElement('g', { class: 'map-landmark', 'aria-hidden': 'true' });
-  for (const d of landmark.walls) layer.append(svgElement('path', { d, class: 'map-landmark__wall' }));
-  const text = svgElement('text', { x: landmark.label.x, y: landmark.label.y, 'text-anchor': 'middle', class: 'map-landmark__label' });
-  text.textContent = landmark.label.text;
-  layer.append(text);
+  const label = svgElement('text', { x: 430, y: 455, 'text-anchor': 'middle', class: 'map-landmark__label' });
+  label.textContent = siteById(siteId)?.name;
+  layer.append(
+    svgElement('path', { class: 'map-landmark__wall', d: 'M 375 180 H 136 V 470 H 375 M 485 180 H 710 V 470 H 485' }),
+    svgElement('image', { href: hallArtwork, x: 158, y: 185, width: 530, height: 254, class: 'map-hall' }),
+    label
+  );
   svg.append(layer);
 }
 
@@ -94,16 +84,13 @@ function svgElement(name, attributes = {}) {
 /** @param {SVGSVGElement} svg @param {string} id */
 function appendMapFoundation(svg, id) {
   const defs = svgElement('defs');
-  const arrowId = `${id}-route-arrow`;
   const gridId = `${id}-map-grid`;
   const shadowId = `${id}-vehicle-shadow`;
-  const marker = svgElement('marker', { id: arrowId, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' });
-  marker.append(svgElement('path', { d: 'M 1 1 L 9 5 L 1 9 z', class: 'route-arrow' }));
   const grid = svgElement('pattern', { id: gridId, width: 42, height: 42, patternUnits: 'userSpaceOnUse' });
   grid.append(svgElement('circle', { cx: 2, cy: 2, r: 1.35, class: 'map-grid-dot' }));
   const shadow = svgElement('filter', { id: shadowId, x: '-60%', y: '-60%', width: '220%', height: '220%' });
   shadow.append(svgElement('feDropShadow', { dx: 0, dy: 5, stdDeviation: 4, 'flood-color': '#042d23', 'flood-opacity': .28 }));
-  defs.append(marker, grid, shadow);
+  defs.append(grid, shadow);
   svg.append(
     defs,
     svgElement('rect', { width: 1000, height: 650, class: 'map-paper', 'aria-hidden': 'true' }),
@@ -219,40 +206,25 @@ function appendStopApproaches(svg, shownCodes, siteId = DEFAULT_SITE_ID) {
   svg.append(layer);
 }
 
-/** @param {SVGSVGElement} svg @param {string} id @param {Array<{edgeId:string,fromNodeId:string,toNodeId:string,forward:boolean,length:number}>} parts @param {{segmentId:string,progress:number}|null|undefined} position */
-function appendJourneyRoute(svg, id, parts, position) {
+/** @param {SVGSVGElement} svg @param {Array<{edgeId:string,fromNodeId:string,toNodeId:string,forward:boolean,length:number}>} parts @param {{segmentId:string,progress:number}|null|undefined} position */
+function appendJourneyRoute(svg, parts, position) {
   if (!parts?.length) return;
   const layer = svgElement('g', { class: 'journey-route', 'aria-hidden': 'true' });
   const motionPath = continuousRoutePath(parts);
   if (motionPath) layer.append(svgElement('path', { d: motionPath, class: 'journey-motion-path', 'data-route-signature': routeSignature(parts) }));
-  const currentIndex = position ? parts.findIndex((part) => part.edgeId === position.segmentId) : -1;
-  parts.forEach((part, index) => {
-    const d = toPath(orientedPartVertices(parts, index));
-    if (!d) return;
-    let traveled = 0;
-    if (currentIndex >= 0) {
-      if (index < currentIndex) traveled = 1;
-      else if (index === currentIndex) traveled = Math.max(0, Math.min(1, part.forward ? position.progress : 1 - position.progress));
-    }
-    layer.append(
-      svgElement('path', { d, class: 'journey-segment journey-segment--halo' }),
-      svgElement('path', {
-        d,
-        class: 'journey-segment journey-segment--remaining',
-        'marker-end': index === parts.length - 1 ? `url(#${id}-route-arrow)` : ''
-      }),
-      svgElement('path', { d, pathLength: 1, class: 'journey-segment journey-segment--flow', 'stroke-dasharray': '.018 .038' })
-    );
-    if (traveled > 0) {
-      layer.append(svgElement('path', {
-        d,
-        pathLength: 1,
-        class: 'journey-segment journey-segment--traveled',
-        'stroke-dasharray': 1,
-        'stroke-dashoffset': String(1 - traveled)
-      }));
-    }
-  });
+  // One path for the line and the marker so their tips meet even at turns.
+  const traveled = progressAlongJourney(parts, position);
+  layer.append(
+    svgElement('path', { d: motionPath, class: 'journey-segment journey-segment--halo' }),
+    svgElement('path', { d: motionPath, class: 'journey-segment journey-segment--remaining' }),
+    svgElement('path', { d: motionPath, pathLength: 1, class: 'journey-segment journey-segment--flow', 'stroke-dasharray': '.018 .038' })
+  );
+  if (traveled > 0) {
+    layer.append(svgElement('path', {
+      d: motionPath, pathLength: 1, class: 'journey-segment journey-segment--traveled',
+      'stroke-dasharray': 1, 'stroke-dashoffset': String(1 - traveled)
+    }));
+  }
   svg.append(layer);
 }
 
@@ -332,7 +304,24 @@ function nearestHeading(from, to) {
 
 /** @param {number} heading */
 function vehicleTransform(heading) {
-  return `rotate(${heading}) scale(.74)`;
+  return `rotate(${heading})`;
+}
+
+// Two axles, with the lights facing the direction of travel.
+function roverGlyph() {
+  const rover = svgElement('g', { class: 'rover-glyph' });
+  rover.append(svgElement('circle', { class: 'vehicle-halo', r: 35 }));
+  for (const x of [-23, 8]) {
+    for (const y of [-24, 14]) {
+      rover.append(svgElement('rect', { class: 'vehicle-wheel', x, y, width: 15, height: 10, rx: 3 }));
+    }
+  }
+  rover.append(
+    svgElement('path', { class: 'vehicle-body', d: 'M-18-17H14Q25-17 26-7V7Q25 17 14 17H-18Q-26 17-26 10V-10Q-26-17-18-17Z' }),
+    svgElement('rect', { class: 'vehicle-window', x: -17, y: -11, width: 23, height: 22, rx: 6 }),
+    svgElement('path', { class: 'vehicle-light', d: 'M11-7 19 0 11 7' })
+  );
+  return rover;
 }
 
 /** @param {SVGSVGElement} svg @param {string} id @param {{segmentId:string,progress:number}|null|undefined} position @param {Array<{edgeId:string,fromNodeId:string,toNodeId:string,forward:boolean,length:number}>} parts @param {boolean} animateVehicle */
@@ -372,16 +361,7 @@ function appendVehicle(svg, id, position, parts, animateVehicle = true) {
     filter: `url(#${id}-vehicle-shadow)`,
     'aria-hidden': 'true'
   });
-  vehicle.append(
-    svgElement('circle', { class: 'vehicle-halo', r: 32 }),
-    svgElement('rect', { class: 'vehicle-wheel', x: -21, y: -23, width: 12, height: 7, rx: 3 }),
-    svgElement('rect', { class: 'vehicle-wheel', x: 8, y: -23, width: 12, height: 7, rx: 3 }),
-    svgElement('rect', { class: 'vehicle-wheel', x: -21, y: 16, width: 12, height: 7, rx: 3 }),
-    svgElement('rect', { class: 'vehicle-wheel', x: 8, y: 16, width: 12, height: 7, rx: 3 }),
-    svgElement('path', { class: 'vehicle-body', d: 'M -18 -18 H 11 Q 22 -18 25 -7 L 28 0 L 25 7 Q 22 18 11 18 H -18 Q -26 18 -26 10 V -10 Q -26 -18 -18 -18 Z' }),
-    svgElement('rect', { class: 'vehicle-window', x: -14, y: -11, width: 25, height: 22, rx: 7 }),
-    svgElement('circle', { class: 'vehicle-light', cx: 19, cy: 0, r: 3.5 })
-  );
+  vehicle.append(roverGlyph());
   marker.append(beacon, vehicle);
   svg.append(marker);
 
@@ -390,7 +370,9 @@ function appendVehicle(svg, id, position, parts, animateVehicle = true) {
   const duration = Math.max(240, Math.min(620, 220 + distance * 2.4));
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   if (animateVehicle && !reduced && distance >= .25) marker.classList.add('is-moving');
-  const state = { startProgress, targetProgress: targetProgress ?? startProgress, signature, startedAt: now, duration, frameId: 0, marker, vehicle, lastHeading: initial.heading };
+  const movingSince = prior?.signature === signature && prior.marker.classList.contains('is-moving')
+    ? prior.movingSince : now;
+  const state = { movingSince, startProgress, targetProgress: targetProgress ?? startProgress, signature, startedAt: now, duration, frameId: 0, marker, vehicle, lastHeading: initial.heading };
   vehicleMotionStates.set(id, state);
   if (!animateVehicle || !canSampleJourney || reduced || distance < 0.25 || typeof globalThis.requestAnimationFrame !== 'function') {
     const target = canSampleJourney ? pointAndHeadingOnPath(path, state.targetProgress) : initial;
@@ -400,17 +382,34 @@ function appendVehicle(svg, id, position, parts, animateVehicle = true) {
     state.startProgress = state.targetProgress;
     return;
   }
+  const trail = svg.querySelector('.journey-segment--traveled');
+  trail?.setAttribute('stroke-dashoffset', String(1 - startProgress));
+  let firstFrame = true;
   const animate = (timestamp) => {
     if (vehicleMotionStates.get(id) !== state || !state.marker.isConnected) return;
+    // The application replaces the SVG at every reading. Continue the same
+    // finite pulse and flow instead of restarting them on each replacement.
+    if (firstFrame) {
+      firstFrame = false;
+      for (const animation of svg.getAnimations?.({ subtree: true }) ?? []) {
+        if ('animationName' in animation && (animation.animationName === 'vehicle-beacon' || animation.animationName === 'route-flow')) {
+          animation.currentTime = Math.max(0, timestamp - movingSince);
+        }
+      }
+    }
     const ratio = Math.min(1, Math.max(0, (timestamp - state.startedAt) / state.duration));
     const eased = easeTowardTarget(ratio);
     const visualProgress = state.startProgress + (state.targetProgress - state.startProgress) * eased;
+    trail?.setAttribute('stroke-dashoffset', String(1 - visualProgress));
     const sample = pointAndHeadingOnPath(path, visualProgress);
     state.lastHeading = nearestHeading(state.lastHeading, sample.heading);
     state.marker.setAttribute('transform', `translate(${sample.x} ${sample.y})`);
     state.vehicle.setAttribute('transform', vehicleTransform(state.lastHeading));
     if (ratio < 1) state.frameId = requestAnimationFrame(animate);
-    else state.startProgress = state.targetProgress;
+    else {
+      state.startProgress = state.targetProgress;
+      marker.classList.remove('is-moving');
+    }
   };
   state.frameId = requestAnimationFrame(animate);
 }
@@ -421,27 +420,30 @@ function continuousRoutePath(route) {
 }
 
 /** @returns {HTMLElement} */
-export function createRoutePreview() {
-  const wrapper = el('div', { className: 'route-preview' });
+export function createRoutePreview(siteId = DEFAULT_SITE_ID, reverse = false) {
+  const stops = locationsForSite(siteId);
+  if (reverse) stops.reverse();
+  const wrapper = el('div', { className: 'route-preview', 'data-site': siteId });
   const svg = /** @type {SVGSVGElement} */ (svgElement('svg', {
     id: 'home-route-preview',
     viewBox: '0 0 1000 650',
     role: 'img',
-    'aria-label': '校園固定路線示意，連接圖資中心、人社二館、人社一館與行政大樓'
+    'aria-label': `${siteById(siteId)?.name}路線示意，${stops.map((stop) => stop.name).join('、')}`
   }));
   appendMapFoundation(svg, 'home-preview');
   // The approach halo must sit below the corridor. If it is painted later,
   // its opaque stroke masks the junction and makes one connected route look
   // like several broken lines.
-  appendStopApproaches(svg);
-  appendRouteNetwork(svg, new Set(), 'home-preview');
-  const route = shortestRoute('HSS1', 'LIBRARY');
-  appendJourneyRoute(svg, 'home-preview', route, null);
-  appendStationLabels(svg);
-  for (const location of DELIVERY_LOCATIONS) {
+  appendSiteLandmarks(svg, siteId);
+  appendStopApproaches(svg, null, siteId);
+  appendRouteNetwork(svg, new Set(), 'home-preview', true, siteId);
+  const route = shortestRoute(stops[0].routeNodeId, stops.at(-1).routeNodeId);
+  appendJourneyRoute(svg, route, null);
+  appendStationLabels(svg, null, siteId);
+  for (const location of stops) {
     const point = stopPoint(location.routeNodeId);
     if (!point) continue;
-    svg.append(svgElement('circle', { class: 'preview-stop', cx: point.x, cy: point.y, r: 12, 'aria-hidden': 'true' }));
+    svg.append(svgElement('circle', { class: 'preview-stop', cx: point.x, cy: point.y, r: 16, 'aria-hidden': 'true' }));
   }
   const motionVertices = journeyVertices(route);
   const motionOrigin = motionVertices[0] ?? [0, 0];
@@ -449,15 +451,28 @@ export function createRoutePreview() {
   const vehicleShell = svgElement('g', { transform: `translate(${motionOrigin[0]} ${motionOrigin[1]})`, 'aria-hidden': 'true' });
   const vehicle = svgElement('g', { class: 'preview-vehicle', 'aria-hidden': 'true' });
   vehicle.append(
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: -16, y: -17, width: 10, height: 6, rx: 3 }),
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: 7, y: -17, width: 10, height: 6, rx: 3 }),
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: -16, y: 11, width: 10, height: 6, rx: 3 }),
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: 7, y: 11, width: 10, height: 6, rx: 3 }),
-    svgElement('path', { class: 'preview-vehicle__body', d: 'M -15 -14 H 8 Q 17 -14 20 -5 L 22 0 L 20 5 Q 17 14 8 14 H -15 Q -21 14 -21 8 V -8 Q -21 -14 -15 -14 Z' }),
-    svgElement('rect', { class: 'preview-vehicle__window', x: -11, y: -8, width: 19, height: 16, rx: 5 })
+    svgElement('path', { class: 'preview-speed', d: 'M-41 -10h-22M-36 0h-50M-41 10h-25' }),
+    svgElement('circle', { class: 'preview-radio', r: 42 }),
+    roverGlyph()
   );
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  if (!reduced && relativeMotionPath) vehicle.append(svgElement('animateMotion', { dur: '4.6s', repeatCount: '1', fill: 'freeze', path: relativeMotionPath, rotate: 'auto' }));
+  if (reduced) {
+    // Direction still matters in a static preview, including the return leg.
+    const [dx, dy] = motionVertices[1].map((value, i) => value - motionOrigin[i]);
+    vehicle.setAttribute('transform', `rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`);
+  } else if (relativeMotionPath) {
+    vehicle.append(svgElement('animateMotion', { dur: '4.6s', repeatCount: '1', fill: 'freeze', path: relativeMotionPath, rotate: 'auto' }));
+    const trail = svgElement('path', { d: toPath(motionVertices), pathLength: 1, class: 'preview-trail', 'stroke-dasharray': 1 });
+    trail.append(svgElement('animate', { attributeName: 'stroke-dashoffset', from: 1, to: 0, dur: '4.6s', repeatCount: '1', fill: 'freeze' }));
+    svg.querySelector('.journey-route')?.append(trail);
+    const end = motionVertices.at(-1);
+    const ripple = svgElement('circle', { class: 'preview-arrival', cx: end[0], cy: end[1], r: 18, opacity: 0 });
+    ripple.append(
+      svgElement('animate', { attributeName: 'r', from: 18, to: 60, begin: '4.23s', dur: '.7s' }),
+      svgElement('animate', { attributeName: 'opacity', values: '0;1;0', begin: '4.23s', dur: '.7s' })
+    );
+    svg.append(ripple);
+  }
   vehicleShell.append(vehicle);
   svg.append(vehicleShell);
   wrapper.append(svg);
@@ -475,13 +490,13 @@ export function createRouteSelector(options) {
   const activeEdges = new Set(options.activeEdgeIds ?? []);
   const interactive = options.interactive ?? true;
   const headingId = `${options.id}-heading`;
-  const heading = el('h2', { id: headingId, className: 'section-title' }, options.label);
+  const heading = el('h2', { id: headingId, className: 'section-title' }, icon(interactive ? 'pin' : 'route'), options.label);
   const mapHint = el('p', { className: 'map-hint', id: `${options.id}-hint` }, options.hint ?? (interactive
-    ? '可以在地圖或站點列表中選擇，兩邊會同步更新。'
-    : '車輛位置只會顯示在固定路線上，不公開精確座標。'));
+    ? '點選站點清單或地圖，兩邊會同步。'
+    : '僅顯示沿線位置，不公開精確座標。'));
   const keyboardHint = interactive ? el('p', { className: 'sr-only' }, '地圖可用方向鍵切換站點，按 Enter 或空白鍵選取。') : null;
   const svg = /** @type {SVGSVGElement} */ (svgElement('svg', {
-    id: `${options.id}-svg`, viewBox: '0 0 1000 650', class: 'route-map', role: interactive ? 'group' : 'img', 'aria-labelledby': headingId, 'aria-describedby': `${options.id}-hint`
+    id: `${options.id}-svg`, 'data-site': siteId, viewBox: '0 0 1000 650', class: 'route-map', role: interactive ? 'group' : 'img', 'aria-labelledby': headingId, 'aria-describedby': `${options.id}-hint`
   }));
   appendMapFoundation(svg, options.id);
   appendSiteLandmarks(svg, siteId);
@@ -490,13 +505,27 @@ export function createRouteSelector(options) {
   const shownStops = options.onlyDeliveryStops
     ? new Set([options.pickupCode, options.dropoffCode].filter(Boolean))
     : null;
-  const journeyParts = options.activeRouteParts ?? [];
+  const parts = options.activeRouteParts ?? [];
+  const journeyParts = parts.every((part) => edgeById.get(part.edgeId)?.siteId === siteId) ? parts : [];
+  // A vehicle's last known site can differ from the delivery's site.
+  const position = options.vehiclePosition && edgeById.get(options.vehiclePosition.segmentId)?.siteId === siteId
+    && Number.isFinite(options.vehiclePosition.progress) ? options.vehiclePosition : null;
   const journeyEdges = new Set([...activeEdges, ...journeyParts.map((part) => part.edgeId)]);
   // 路網本身永遠完整畫出來 —— 只畫用到的路段會讓其他道路整條消失，地圖看起來
   // 像壞掉。被隱藏的只有「站點」：狀態頁上，中途經過的站沒有作用。
   appendStopApproaches(svg, shownStops, siteId);
   appendRouteNetwork(svg, journeyEdges, options.id, true, siteId);
-  appendJourneyRoute(svg, options.id, journeyParts, options.vehiclePosition);
+  appendJourneyRoute(svg, journeyParts, position);
+  // A marker at the very end gets covered by the stop. Place the arrow on
+  // the actual line, including on return trips and on the exhibition loop.
+  const motionPath = /** @type {SVGPathElement|null} */ (svg.querySelector('.journey-motion-path'));
+  if (motionPath && typeof motionPath.getTotalLength === 'function') {
+    const { x, y, heading: angle } = pointAndHeadingOnPath(motionPath, .65);
+    svg.append(svgElement('path', {
+      class: 'route-arrow', 'aria-hidden': 'true', d: 'M -16 -16 18 0 -16 16 -9 0 Z',
+      transform: `translate(${x} ${y}) rotate(${angle})`
+    }));
+  }
   appendStationLabels(svg, shownStops, siteId);
 
   const stopLayer = svgElement('g', { class: 'stop-layer' });
@@ -504,7 +533,20 @@ export function createRouteSelector(options) {
   let rovingIndex = Math.max(0, enabledLocations.findIndex((location) => location.code === options.selectedCode));
   /** @type {SVGGElement[]} */
   const stopGroups = [];
-  siteLocations.forEach((location) => {
+  // Choosing a stop re-renders the selector. Keep the same input surface open
+  // and return keyboard focus to its new instance.
+  function selectStop(code, onMap) {
+    const expanded = svg.closest('details')?.open;
+    const restoreFocus = onMap || document.activeElement?.matches('input[type="radio"]');
+    options.onSelect?.(code);
+    const nextSvg = document.getElementById(svg.id);
+    const overview = nextSvg?.closest('details');
+    if (overview && expanded) overview.open = true;
+    if (!restoreFocus) return;
+    const target = onMap ? nextSvg?.querySelector('.map-stop[tabindex="0"]') : document.getElementById(`${options.id}-${code}`);
+    if (target instanceof SVGElement || target instanceof HTMLElement) target.focus({ preventScroll: true });
+  }
+  siteLocations.forEach((location, index) => {
     if (shownStops && !shownStops.has(location.code)) return;
     const point = stopPoint(location.routeNodeId);
     if (!point) return;
@@ -523,10 +565,12 @@ export function createRouteSelector(options) {
     const hit = svgElement('circle', { class: 'stop-hit', r: 30, 'aria-hidden': 'true' });
     const circle = svgElement('circle', { class: 'stop-dot', r: isSelected || isPickup || isDropoff ? 15 : 11, 'aria-hidden': 'true' });
     const badge = svgElement('text', { class: 'stop-badge', x: 0, y: 5, 'text-anchor': 'middle', 'aria-hidden': 'true' });
-    badge.textContent = isPickup ? '放' : isDropoff ? '收' : '';
+    badge.textContent = isPickup ? '放' : isDropoff ? '收' : interactive && !options.compact ? String(index + 1) : '';
+    if (interactive && !options.compact) group.classList.add('is-numbered');
     group.append(hit, circle, badge);
     if (interactive && !isDisabled) {
-      const choose = () => options.onSelect?.(location.code);
+      group.setAttribute('aria-pressed', String(isSelected));
+      const choose = () => selectStop(location.code, true);
       group.addEventListener('click', choose);
       group.addEventListener('keydown', (event) => {
         const keyboardEvent = /** @type {KeyboardEvent} */ (event);
@@ -546,33 +590,54 @@ export function createRouteSelector(options) {
     stopLayer.append(group);
   });
   svg.append(stopLayer);
-  appendVehicle(svg, options.id, options.vehiclePosition, journeyParts, options.animateVehicle ?? true);
+  appendVehicle(svg, options.id, position, journeyParts, options.animateVehicle ?? true);
+  if (options.animateVehicle === false) svg.classList.add('route-map--still');
 
   const list = el('fieldset', { className: `location-list${interactive ? '' : ' location-list--legend'}` },
     el('legend', { className: 'sr-only' }, options.label),
     ...siteLocations.map((location, index) => {
       const inputId = `${options.id}-${location.code}`;
       const disabledReason = location.code === options.pickupCode ? '與放件地點相同，不可選' : '車端尚未支援這組直達路線，不可選';
-      const input = el('input', { type: 'radio', id: inputId, name: options.id, value: location.code, checked: options.selectedCode === location.code, disabled: !interactive || disabled.has(location.code), onchange: () => options.onSelect?.(location.code) });
-      return el('label', { className: `location-option${options.selectedCode === location.code ? ' is-selected' : ''}${disabled.has(location.code) ? ' is-disabled' : ''}`, htmlFor: inputId },
+      const input = el('input', { type: 'radio', id: inputId, name: options.id, value: location.code, checked: options.selectedCode === location.code, disabled: !interactive || disabled.has(location.code), onchange: () => selectStop(location.code, false) });
+      const label = el('label', { className: `location-option${options.selectedCode === location.code ? ' is-selected' : ''}${disabled.has(location.code) ? ' is-disabled' : ''}`, htmlFor: inputId },
         input,
         el('span', { className: 'location-symbol', 'aria-hidden': 'true' }, options.pickupCode === location.code ? '放' : options.dropoffCode === location.code ? '收' : String(index + 1).padStart(2, '0')),
         el('span', { className: 'location-copy' },
           el('strong', {}, location.name),
           el('span', {}, location.detail),
           disabled.has(location.code) ? el('small', {}, disabledReason) : null
-        )
+        ),
+        interactive ? el('span', { className: 'option-indicator', 'aria-hidden': 'true' },
+          options.selectedCode === location.code ? icon('check') : null) : null
       );
+      // Pair the two views for preview only. Selection still requires an explicit action.
+      const stop = stopGroups.find((group) => group.dataset.locationCode === location.code);
+      if (stop) {
+        for (const [source, peer] of [[label, stop], [stop, label]]) {
+          for (const event of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) {
+            source.addEventListener(event, () => {
+              peer.classList.toggle('is-linked', source.matches(':hover, :focus-visible, :has(:focus-visible)'));
+            });
+          }
+        }
+      }
+      return label;
     })
   );
-  const mapPanel = el('div', { className: 'map-panel' }, svg);
+  const mapPanel = el('div', { className: 'map-panel' }, svg,
+    options.onlyDeliveryStops && journeyParts.length ? el('div', { className: 'map-legend' },
+      progressAlongJourney(journeyParts, position) === 1 ? null : el('span', { className: 'key-remaining' }, '待行駛'),
+      svg.querySelector('.journey-segment--traveled') ? el('span', { className: 'key-traveled' }, '已行駛') : null,
+      svg.querySelector('.vehicle-marker') ? el('span', { className: 'key-vehicle' }, '車輛位置') : null
+    ) : null
+  );
   const listPanel = el('div', { className: 'list-panel' }, list);
   let content;
   if (options.compact) {
     content = el('div', { className: 'compact-destination-layout' },
       listPanel,
       el('details', { className: 'route-overview' },
-        el('summary', {}, `查看${siteById(siteId)?.name ?? ''}路線`),
+        el('summary', {}, icon('map'), `查看${siteById(siteId)?.name ?? ''}路線`, icon('chevron')),
         mapPanel
       )
     );
