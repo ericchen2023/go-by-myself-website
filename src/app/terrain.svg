@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" fill="none" stroke="#78bba1">
+  <defs>
+    <path id="line" d="M-400 240C-170 10-100 280 40 40S290 45 390-160 550-95 750-240"/>
+    <g id="set">
+      <use href="#line"/><use href="#line" y="18" x="4"/><use href="#line" y="36" x="9"/><use href="#line" y="54" x="15"/>
+      <use href="#line" y="72" x="22"/><use href="#line" y="90" x="30"/><use href="#line" y="108" x="39"/><use href="#line" y="126" x="49"/>
+    </g>
+  </defs>
+  <g transform="translate(940 550) rotate(8)">
+    <use href="#set"/><use href="#set" x="60" y="144"/>
+  </g>
+  <g transform="translate(770 -65) rotate(210)">
+    <use href="#set"/><use href="#set" x="60" y="144"/>
+  </g>
+</svg>

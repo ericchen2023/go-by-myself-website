@@ -22,6 +22,10 @@ test('normal motion is deliberate, finite, and follows the live route', async ({
   const previewMotion = page.locator('.preview-vehicle animateMotion');
   await expect(previewMotion).toHaveAttribute('dur', '4.6s');
   await expect(previewMotion).toHaveAttribute('repeatCount', '1');
+  const map = page.locator('#home-route-preview');
+  await map.evaluate((svg) => /** @type {SVGSVGElement} */ (svg).setCurrentTime(6));
+  await page.getByRole('button', { name: '重播路線' }).click();
+  expect(await map.evaluate((svg) => /** @type {SVGSVGElement} */ (svg).getCurrentTime())).toBeLessThan(4.6);
 
   await beginDispatch(page);
   const mapBox = await page.locator('.status-primary .route-map').boundingBox();

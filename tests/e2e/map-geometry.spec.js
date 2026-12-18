@@ -56,6 +56,14 @@ test('vehicle marker advances along the active canonical route', async ({ page }
 
   const marker = page.locator('.vehicle-marker');
   await expect(marker).toBeVisible();
+  const arrowOffset = await page.locator('.journey-motion-path').evaluate((path) => {
+    const line = /** @type {SVGPathElement} */ (path);
+    const midpoint = line.getPointAtLength(line.getTotalLength() * .65);
+    const arrow = /** @type {SVGPathElement} */ (document.querySelector('.route-arrow'));
+    const point = arrow.transform.baseVal.consolidate().matrix;
+    return Math.hypot(point.e - midpoint.x, point.f - midpoint.y);
+  });
+  expect(arrowOffset).toBeLessThan(1);
   const firstTransform = await marker.getAttribute('transform');
   await page.waitForTimeout(450);
   const nextTransform = await page.locator('.vehicle-marker').getAttribute('transform');

@@ -1,4 +1,5 @@
 import { el, projectMark } from './dom.js';
+import { icon } from './icon.js';
 import { STEP_NAMES, deliveryStatusCopy } from '../domain/presentation.js';
 
 /** @param {{banner: {className:string,copy:string}, session: {displayName: string,roles?:string[]}|null, hasDelivery: boolean, navigate: (path: string) => void, onSignOut: () => void}} options */
@@ -8,26 +9,26 @@ export function siteHeader(options) {
       el('a', { className: 'brand-link', href: '/', onclick: (event) => { event.preventDefault(); options.navigate('/'); } },
         projectMark(),
         el('span', { className: 'brand-copy' },
-          el('span', { className: 'brand-code' }, '校園固定路線 · 學生專題'),
           el('strong', {}, 'Go by myself'),
-          el('small', {}, '校園智慧投遞學生專題')
+          el('small', {}, '校園固定路線 · 學生專題')
         )
       ),
       el('nav', { className: 'site-nav', 'aria-label': '主要導覽' },
-        options.hasDelivery ? el('a', { href: '/delivery/current', onclick: (event) => { event.preventDefault(); options.navigate('/delivery/current'); } }, '目前投遞') : null,
-        options.session?.roles?.includes('operator') ? el('a', { href: '/operator/route-validation', onclick: (event) => { event.preventDefault(); options.navigate('/operator/route-validation'); } }, '路線驗證') : null,
-        el('a', { href: '/support', onclick: (event) => { event.preventDefault(); options.navigate('/support'); } }, '協助'),
-        options.session ? el('button', { className: 'button button--ghost button--small', type: 'button', onclick: options.onSignOut }, '登出') : null
+        !options.session ? el('a', { href: '/pickup', onclick: (event) => { event.preventDefault(); options.navigate('/pickup'); } }, icon('pickup'), '我要取件') : null,
+        options.hasDelivery ? el('a', { href: '/delivery/current', onclick: (event) => { event.preventDefault(); options.navigate('/delivery/current'); } }, icon('route'), '目前投遞') : null,
+        options.session?.roles?.includes('operator') ? el('a', { href: '/operator/route-validation', onclick: (event) => { event.preventDefault(); options.navigate('/operator/route-validation'); } }, icon('map'), '路線驗證') : null,
+        el('a', { href: '/support', onclick: (event) => { event.preventDefault(); options.navigate('/support'); } }, icon('help'), el('span', { className: 'nav-label' }, '協助')),
+        options.session ? el('button', { className: 'button button--ghost button--small', type: 'button', onclick: options.onSignOut }, icon('logout'), el('span', { className: 'nav-label' }, '登出')) : null
       )
     ),
-    el('div', { className: options.banner.className, role: 'status' }, options.banner.copy)
+    el('div', { className: options.banner.className }, options.banner.copy)
   );
 }
 
 export function siteFooter() {
   return el('footer', { className: 'site-footer' },
     el('div', { className: 'site-footer__inner' },
-      el('p', {}, 'Go by myself｜校園智慧投遞學生專題'),
+      el('p', {}, el('strong', {}, 'Go by myself'), '學生專題，非官方服務'),
       el('nav', { 'aria-label': '頁尾導覽' },
         el('a', { href: '/privacy' }, '隱私說明'),
         el('a', { href: '/support' }, '協助與專案狀態')
@@ -49,7 +50,7 @@ export function stepper(current) {
         const step = index + 1;
         const state = step < clamped ? 'is-complete' : step === clamped ? 'is-current' : '';
         return el('li', { className: state, 'aria-current': step === clamped ? 'step' : null },
-          el('span', { className: 'step-number' }, step < clamped ? '✓' : String(step)),
+          el('span', { className: 'step-number' }, step < clamped ? icon('check') : String(step)),
           el('span', { className: 'step-label' }, name)
         );
       })
@@ -66,20 +67,22 @@ export function errorBanner(error, onDismiss) {
   // it is the thing support will ask for.
   const fieldCount = Object.keys(error.fieldErrors ?? {}).length;
   return el('div', { className: 'alert alert--danger', role: 'alert' },
+    icon('alert'),
     el('div', {},
       fieldCount ? null : el('strong', {}, error.code),
       el('p', {}, error.message),
       error.retryable && !fieldCount ? el('small', {}, '此操作可用相同資料安全重試。') : null
     ),
-    onDismiss ? el('button', { className: 'icon-button', type: 'button', 'aria-label': '關閉錯誤訊息', onclick: onDismiss }, '×') : null
+    onDismiss ? el('button', { className: 'icon-button', type: 'button', 'aria-label': '關閉錯誤訊息', onclick: onDismiss }, icon('close')) : null
   );
 }
 
-/** @param {{status: string, telemetry: {connectivity?: string, positionQuality?: string}}} state */
+/** @param {{status: string, telemetry: {connectivity?: string, positionQuality?: string}, doorless?: boolean}} state */
 export function statusHero(state) {
-  const copy = deliveryStatusCopy(state.status, state.telemetry);
+  const copy = deliveryStatusCopy(state.status, state.telemetry, state.doorless);
   return el('section', { className: `status-hero status-hero--${copy.tone}`, 'aria-labelledby': 'status-title' },
-    el('p', { className: 'eyebrow' }, copy.eyebrow),
+    el('p', { className: 'eyebrow' }, icon(copy.tone === 'warning' || copy.tone === 'danger' || state.status === 'delivery_failed'
+      ? 'alert' : state.status === 'completed' ? 'check' : state.status === 'awaiting_recipient' ? 'mail' : 'robot'), copy.eyebrow),
     el('h1', { id: 'status-title' }, copy.title),
     copy.metrics ? statusMetrics(copy.metrics) : null,
     el('p', { className: 'status-detail' }, copy.detail)
@@ -99,20 +102,18 @@ function statusMetrics(metrics) {
   const wrapper = el('div', { className: 'status-metrics' });
   if (metrics.progressPercent !== null) {
     wrapper.append(el('div', { className: 'status-metric' },
-      el('span', { className: 'status-metric-label' }, metrics.progressLabel),
+      el('span', { className: 'status-metric-label' }, icon('route'), metrics.progressLabel),
       el('strong', { className: 'status-metric-value' }, `${metrics.progressPercent}%`),
-      el('div', {
+      el('progress', {
         className: 'status-metric-bar',
-        role: 'progressbar',
         'aria-label': metrics.progressLabel,
-        'aria-valuenow': String(metrics.progressPercent),
-        'aria-valuemin': '0',
-        'aria-valuemax': '100'
-      }, el('span', { style: `width:${metrics.progressPercent}%` }))
+        max: '100',
+        value: String(metrics.progressPercent)
+      })
     ));
   }
   wrapper.append(el('div', { className: 'status-metric' },
-    el('span', { className: 'status-metric-label' }, metrics.etaLabel),
+    el('span', { className: 'status-metric-label' }, icon('clock'), metrics.etaLabel),
     el('strong', { className: 'status-metric-value' }, metrics.eta ?? '估算中')
   ));
   return wrapper;
@@ -126,7 +127,8 @@ export function summaryItem(label, value) {
 /** @param {string} id @param {string} label @param {string} [error] */
 export function fieldShell(id, label, error) {
   const wrapper = el('div', { className: `field${error ? ' field--error' : ''}` });
-  wrapper.append(el('label', { htmlFor: id }, label));
+  const fieldIcons = { recipientName: 'user', recipientPhone: 'phone', recipientEmail: 'mail', itemType: 'box', note: 'edit' };
+  wrapper.append(el('label', { htmlFor: id }, fieldIcons[id] ? icon(fieldIcons[id]) : null, label));
   return {
     wrapper,
     describedBy: error ? `${id}-error` : undefined,
@@ -139,7 +141,7 @@ export function fieldShell(id, label, error) {
 /** @param {string} title @param {string} detail */
 export function emptyState(title, detail) {
   return el('section', { className: 'empty-state' },
-    projectMark('P'),
+    icon('alert'),
     el('h1', {}, title),
     el('p', {}, detail)
   );

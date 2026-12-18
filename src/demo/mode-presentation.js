@@ -1,14 +1,15 @@
 import { el } from '../app/dom.js';
+import { icon } from '../app/icon.js';
 import { DEMO_SCENARIOS } from '../domain/scenarios.js';
 
 export const homeModeCopy = Object.freeze({
-  divider: '或先體驗完整流程',
+  divider: '或使用展示帳號',
   cta: '開始展示投遞',
   tag: '展示模擬',
   intro: '展示模式使用測試帳號與模擬車輛，不會寄出通知，也不會控制真實車輛。'
 });
 export const googleDisabled = true;
-export const googleHelp = '展示模式不連接 Google，請使用下方展示帳號。';
+export const googleHelp = '展示模式不連接 Google，請使用展示帳號。';
 export const recoveryText = '展示模式不使用密碼；重設展示資料後可重新開始。';
 export const supportCopy = '展示環境未配置即時客服。可重設情境重新開始。';
 export const dispatchIntro = '按下「呼叫車輛」後，展示車輛會沿固定路線前往放件站。';
@@ -16,7 +17,7 @@ export const cancelledCopy = '本次展示投遞已安全取消，物品保管�
 export const modePrivacyLead = '目前展示使用測試資料。正式試行前，下列資料政策仍需由校方與隱私管理人員確認。';
 
 export function modeBanner() {
-  return { className: 'mode-banner', copy: '展示模式：合成身份、模擬車輛、非真實通知' };
+  return { className: 'mode-banner', copy: '展示模式 · 模擬帳號與車輛，無實際通知' };
 }
 
 export function recipientBadge() {
@@ -30,22 +31,22 @@ export function modeSupportSection() {
   );
 }
 
-/** @param {{adapter:any,navigate:(path:string)=>void,run:(action:()=>unknown|Promise<unknown>)=>Promise<boolean>,setNotice:(message:string)=>void}} options */
+/** @param {{adapter:any,navigate:(path:string)=>void,run:(action:()=>unknown|Promise<unknown>)=>Promise<boolean>,setNotice:(message:string)=>void,hero?:boolean}} options */
 export function authAlternative(options) {
   return el('button', {
-    className: 'button button--signal button--full',
+    className: options.hero ? 'button button--signal hero-cta' : 'button button--secondary button--full',
     type: 'button',
     onclick: () => options.run(() => {
       options.adapter.authenticateGuest();
       options.navigate('/delivery/new');
     })
-  }, '進入展示流程');
+  }, options.hero ? '進入展示流程' : homeModeCopy.cta, icon('arrow'));
 }
 
 /** @param {any} state @param {any} adapter @param {(path:string)=>void} navigate */
 export function modeToolbar(state, adapter, navigate) {
   return el('aside', { className: 'demo-toolbar', 'aria-label': '展示情境控制' },
-    el('div', {}, el('strong', {}, '展示情境'), el('small', {}, '切換情境會清除這次的展示資料。')),
+    el('div', {}, el('strong', {}, icon('settings'), '展示情境'), el('small', {}, '切換情境會清除這次的展示資料。')),
     el('label', { className: 'sr-only', htmlFor: 'scenario-select' }, '選擇展示情境'),
     el('select', {
       id: 'scenario-select',
@@ -56,7 +57,7 @@ export function modeToolbar(state, adapter, navigate) {
         navigate('/');
       }
     }, ...DEMO_SCENARIOS.map((scenario) => el('option', { value: scenario.id, selected: state.scenario === scenario.id }, scenario.label))),
-    el('button', { className: 'button button--ghost button--small', type: 'button', onclick: () => { adapter.reset(); navigate('/'); } }, '重設展示')
+    el('button', { className: 'button button--ghost button--small', type: 'button', onclick: () => { adapter.reset(); navigate('/'); } }, icon('replay'), '重設展示')
   );
 }
 
@@ -82,7 +83,7 @@ export function pickupOpenAction(onConfirm, _vehicle = {}) {
   return el('section', { className: 'pickup-phase pickup-phase--open' },
     el('h2', {}, '艙門已確認開啟'),
     el('ol', { className: 'instruction-list' }, el('li', {}, '取出你的物品。'), el('li', {}, '確認艙內沒有遺留物。'), el('li', {}, '完整關閉艙門。')),
-    el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm }, '模擬物品已取出並關門')
+    el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm }, icon('check'), '模擬物品已取出並關門')
   );
 }
 
@@ -108,10 +109,10 @@ export function recipientHandoff(publicRef, options = {}) {
   return el('a', {
     className: options.compact ? 'button button--secondary' : 'button button--primary',
     href: `/pickup/${publicRef}`
-  }, '前往收件人取件頁');
+  }, '前往收件人取件頁', icon('arrow'));
 }
 
 /** 展示模式是一個人走完兩個角色，取完件接回寄件進度看結果。 */
 export function pickupCompletionExit() {
-  return el('a', { className: 'button button--secondary', href: '/delivery/current' }, '返回寄件進度');
+  return el('a', { className: 'button button--secondary', href: '/delivery/current' }, icon('back'), '返回寄件進度');
 }

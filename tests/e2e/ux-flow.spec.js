@@ -1,5 +1,50 @@
 import { expect, test } from '@playwright/test';
 
+test('keyboard access to accounts and pickup does not require signing in', async ({ page }) => {
+  await page.goto('/');
+  const login = page.getByRole('tab', { name: '登入' });
+  const signup = page.getByRole('tab', { name: '註冊' });
+  await login.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(signup).toBeFocused();
+  await expect(page.getByRole('tabpanel', { name: '註冊' })).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(login).toBeFocused();
+  await page.getByRole('link', { name: '我要取件' }).click();
+  await expect(page.locator('#pickup-ref')).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toHaveCount(1);
+  await page.getByRole('link', { name: '返回首頁' }).click();
+  await expect(page.locator('.hero-cta')).toBeVisible();
+});
+
+test('missing destination focuses the choices and map selection keeps keyboard focus and entered data', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.hero-cta').click();
+  await page.locator('input[value="LIBRARY"]').check();
+  await page.getByRole('button', { name: '繼續填寫投遞資料' }).click();
+  await page.getByLabel('收件人姓名').fill('測試');
+  await page.getByLabel('備註（選填）').fill('書籍');
+  await expect(page.locator('.field-count')).toHaveText('2 / 300');
+  await page.getByRole('button', { name: '檢查並前往確認' }).click();
+  await expect(page.locator('#dropoff-error')).toHaveText('請選擇收件地點。');
+  await expect(page.locator('input[name="dropoff-location"]:enabled').first()).toBeFocused();
+  await page.locator('.route-overview summary').click();
+  const stop = page.locator('.map-stop[tabindex="0"]');
+  await stop.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(stop).toBeFocused();
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#dropoff-error')).toHaveCount(0);
+  await expect(page.getByLabel('收件人姓名')).toHaveValue('測試');
+  await expect(page.getByLabel('備註（選填）')).toHaveValue('書籍');
+  await page.getByLabel('台灣手機號碼').fill('0912345678');
+  await page.getByLabel('Email', { exact: true }).fill('demo@example.com');
+  await page.getByRole('button', { name: '檢查並前往確認' }).click();
+  await expect(page.getByRole('heading', { name: '確認投遞內容' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('auth, project mark, station rules, and validation recovery are complete', async ({ page }, testInfo) => {
   await page.goto('/');
 
@@ -52,5 +97,9 @@ test('auth, project mark, station rules, and validation recovery are complete', 
   await expect(page.getByRole('alert')).not.toContainText('DELIVERY_VALIDATION_FAILED');
   await expect(page.getByLabel('收件人姓名')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByLabel('台灣手機號碼')).toHaveAttribute('aria-invalid', 'true');
+  await page.getByLabel('收件人姓名').fill('剛修正的姓名');
+  await page.getByRole('button', { name: '關閉錯誤訊息' }).click();
+  await expect(page.getByLabel('收件人姓名')).toHaveValue('剛修正的姓名');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('null');
 });

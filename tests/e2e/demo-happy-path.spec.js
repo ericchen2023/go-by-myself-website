@@ -38,11 +38,12 @@ test('complete deterministic sender and recipient demo', async ({ page }) => {
   await page.getByRole('link', { name: '前往收件人取件頁' }).click();
   await expect(page.getByRole('heading', { name: '確認站點與車輛後取件' })).toBeVisible();
   await expect(page.getByText('DEMO 4826', { exact: true })).toBeVisible();
-  await page.getByLabel('一次性人類取件碼').fill('DEMO 4826');
+  await page.getByLabel('一次性取件碼').fill('DEMO 4826');
   await page.getByRole('button', { name: '驗證並開啟收件艙' }).click();
   await expect(page.getByRole('heading', { name: '艙門已確認開啟' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: '模擬物品已取出並關門' }).click();
-  await expect(page.getByRole('heading', { name: '取件完成' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: '取件完成', exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.readiness, #pickup-code, .demo-code-callout')).toHaveCount(0);
   await page.getByRole('link', { name: '返回寄件進度' }).click();
   await expect(page.locator('.stepper')).toContainText('步驟 8 / 8');
   await expect(page.getByRole('heading', { name: '物品已由收件人取走' })).toBeVisible();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRoutePreview, createRouteSelector } from '../../src/map/map-view.js';
 
 function expectCorridorPaintedAboveApproaches(view) {
-  const svg = view.querySelector('.route-map, svg');
+  const svg = view.querySelector('.route-map, #home-route-preview');
   const layers = [...svg.children];
   const approachIndex = layers.findIndex((layer) => layer.classList?.contains('approach-layer'));
   const routeIndex = layers.findIndex((layer) => layer.classList?.contains('route-layer'));

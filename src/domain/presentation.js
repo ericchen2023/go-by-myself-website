@@ -39,7 +39,7 @@ export function stepForStatus(status) {
  * @param {string} status
  * @param {{connectivity?: string, positionQuality?: string, commandState?: string, position?: {segmentId: string, progress: number}|null, etaSeconds?: number|null, journeyProgress?: number|null}} [overlay]
  */
-export function deliveryStatusCopy(status, overlay = {}) {
+export function deliveryStatusCopy(status, overlay = {}, doorless = false) {
   if (overlay.positionQuality === 'off_route' || overlay.positionQuality === 'invalid') {
     return {
       eyebrow: '安全狀態',
@@ -105,7 +105,7 @@ export function deliveryStatusCopy(status, overlay = {}) {
   }
 
   const copies = {
-    confirmed: ['投遞已確認', '準備呼叫車輛', '資料已鎖定，尚未建立實體派車結果。'],
+    confirmed: ['投遞已確認', '準備呼叫車輛', '已建立投遞。請核對起訖站，準備好後再叫車。'],
     dispatching: ['車輛前往放件點', '請在核准站點等候', '位置來自路線投影；抵達前請留在安全區域。'],
     arrived_pickup: ['車輛已抵達', '確認車輛後再開艙', '請核對車輛識別 GBM-01，勿強行操作艙門。'],
     compartment_open_for_sender: ['艙門已確認開啟', '請放入物品', '放妥後關閉艙門，再進行放件確認。'],
@@ -121,6 +121,15 @@ export function deliveryStatusCopy(status, overlay = {}) {
     cancelled: ['投遞已取消', '安全處理已完成', '本次投遞不會繼續；展示資料可安全重置。'],
     delivery_failed: ['需要協助', '投遞無法繼續', '系統保留狀態與保管紀錄，請由操作人員接手。']
   };
+  if (doorless) {
+    copies.arrived_pickup = ['車輛已抵達', '確認車輛後再放件', '請核對車輛識別 GBM-01，使用開放式置物區。'];
+    copies.compartment_open_for_sender = ['可以放件', '請放入物品', '放妥物品後，請離開車輛周邊再確認。'];
+    copies.loaded = ['物品已確認放入', '正在確認出發條件', '請留在安全區域等候。'];
+    copies.awaiting_recipient = ['等待收件人', '取件憑證已啟用', '收件人驗證並確認取走物品後，才會完成投遞。'];
+    copies.compartment_open_for_recipient = ['驗證已通過', '等待收件人取物', '請等待收件人確認已取走物品。'];
+    copies.picked_up = ['已收到取件資訊', '正在完成最後確認', '系統正在確認交接結果。'];
+    copies.completed = ['投遞完成', '物品已由收件人取走', '收件人已驗證並確認取件。'];
+  }
   const [eyebrow, title, detail] = copies[status] ?? ['目前狀態', '等待更新', '系統正在取得最新投遞狀態。'];
   return { eyebrow, title, detail, tone: ['cancel_requested', 'returning_to_base'].includes(status) ? 'warning' : 'default' };
 }
@@ -184,7 +193,7 @@ export function recipientNotice(notification, status) {
   const state = notification?.state ?? '';
   if (NOTIFICATION_SENT.includes(state)) {
     const where = notification?.maskedDestination ? `（${notification.maskedDestination}）` : '';
-    return { sent: true, canReveal: false, message: `取件碼已寄給收件人${where}。你不會看到取件碼本身。` };
+    return { sent: true, canReveal: false, message: `${notificationCopy(state)}${where}。取件碼只提供給收件人。` };
   }
   if (state === 'failed') {
     return { sent: false, canReveal: true, message: '取件碼寄不出去。你可以改用人工轉交 —— 產生一組碼再自己交給收件人，這個動作會留下紀錄。' };

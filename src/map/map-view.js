@@ -1,4 +1,5 @@
 import { el } from '../app/dom.js';
+import { icon } from '../app/icon.js';
 import { DEFAULT_SITE_ID, DELIVERY_LOCATIONS, SITES, edgesForSite, locationsForSite, nodesForSite, pointAlongEdge, shortestRoute, siteById, siteOfCode } from './route-graph.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -26,8 +27,8 @@ const STOP_APPROACHES = Object.freeze({
 
 const STOP_LABELS = Object.freeze({
   LIBRARY: { x: 128, y: 354, anchor: 'middle' },
-  HSS2: { x: 430, y: 546, anchor: 'middle' },
-  HSS1: { x: 695, y: 450, anchor: 'middle' },
+  HSS2: { x: 430, y: 570, anchor: 'middle' },
+  HSS1: { x: 695, y: 474, anchor: 'middle' },
   ADMIN: { x: 887, y: 94, anchor: 'middle' },
   MAIN_GATE: { x: 430, y: 84, anchor: 'middle' },
   SIDE_GATE: { x: 430, y: 584, anchor: 'middle' }
@@ -94,16 +95,13 @@ function svgElement(name, attributes = {}) {
 /** @param {SVGSVGElement} svg @param {string} id */
 function appendMapFoundation(svg, id) {
   const defs = svgElement('defs');
-  const arrowId = `${id}-route-arrow`;
   const gridId = `${id}-map-grid`;
   const shadowId = `${id}-vehicle-shadow`;
-  const marker = svgElement('marker', { id: arrowId, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' });
-  marker.append(svgElement('path', { d: 'M 1 1 L 9 5 L 1 9 z', class: 'route-arrow' }));
   const grid = svgElement('pattern', { id: gridId, width: 42, height: 42, patternUnits: 'userSpaceOnUse' });
   grid.append(svgElement('circle', { cx: 2, cy: 2, r: 1.35, class: 'map-grid-dot' }));
   const shadow = svgElement('filter', { id: shadowId, x: '-60%', y: '-60%', width: '220%', height: '220%' });
   shadow.append(svgElement('feDropShadow', { dx: 0, dy: 5, stdDeviation: 4, 'flood-color': '#042d23', 'flood-opacity': .28 }));
-  defs.append(marker, grid, shadow);
+  defs.append(grid, shadow);
   svg.append(
     defs,
     svgElement('rect', { width: 1000, height: 650, class: 'map-paper', 'aria-hidden': 'true' }),
@@ -219,8 +217,8 @@ function appendStopApproaches(svg, shownCodes, siteId = DEFAULT_SITE_ID) {
   svg.append(layer);
 }
 
-/** @param {SVGSVGElement} svg @param {string} id @param {Array<{edgeId:string,fromNodeId:string,toNodeId:string,forward:boolean,length:number}>} parts @param {{segmentId:string,progress:number}|null|undefined} position */
-function appendJourneyRoute(svg, id, parts, position) {
+/** @param {SVGSVGElement} svg @param {Array<{edgeId:string,fromNodeId:string,toNodeId:string,forward:boolean,length:number}>} parts @param {{segmentId:string,progress:number}|null|undefined} position */
+function appendJourneyRoute(svg, parts, position) {
   if (!parts?.length) return;
   const layer = svgElement('g', { class: 'journey-route', 'aria-hidden': 'true' });
   const motionPath = continuousRoutePath(parts);
@@ -236,11 +234,7 @@ function appendJourneyRoute(svg, id, parts, position) {
     }
     layer.append(
       svgElement('path', { d, class: 'journey-segment journey-segment--halo' }),
-      svgElement('path', {
-        d,
-        class: 'journey-segment journey-segment--remaining',
-        'marker-end': index === parts.length - 1 ? `url(#${id}-route-arrow)` : ''
-      }),
+      svgElement('path', { d, class: 'journey-segment journey-segment--remaining' }),
       svgElement('path', { d, pathLength: 1, class: 'journey-segment journey-segment--flow', 'stroke-dasharray': '.018 .038' })
     );
     if (traveled > 0) {
@@ -435,13 +429,13 @@ export function createRoutePreview() {
   // like several broken lines.
   appendStopApproaches(svg);
   appendRouteNetwork(svg, new Set(), 'home-preview');
-  const route = shortestRoute('HSS1', 'LIBRARY');
-  appendJourneyRoute(svg, 'home-preview', route, null);
+  const route = shortestRoute('LIBRARY', 'ADMIN');
+  appendJourneyRoute(svg, route, null);
   appendStationLabels(svg);
   for (const location of DELIVERY_LOCATIONS) {
     const point = stopPoint(location.routeNodeId);
     if (!point) continue;
-    svg.append(svgElement('circle', { class: 'preview-stop', cx: point.x, cy: point.y, r: 12, 'aria-hidden': 'true' }));
+    svg.append(svgElement('circle', { class: 'preview-stop', cx: point.x, cy: point.y, r: 16, 'aria-hidden': 'true' }));
   }
   const motionVertices = journeyVertices(route);
   const motionOrigin = motionVertices[0] ?? [0, 0];
@@ -449,15 +443,17 @@ export function createRoutePreview() {
   const vehicleShell = svgElement('g', { transform: `translate(${motionOrigin[0]} ${motionOrigin[1]})`, 'aria-hidden': 'true' });
   const vehicle = svgElement('g', { class: 'preview-vehicle', 'aria-hidden': 'true' });
   vehicle.append(
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: -16, y: -17, width: 10, height: 6, rx: 3 }),
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: 7, y: -17, width: 10, height: 6, rx: 3 }),
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: -16, y: 11, width: 10, height: 6, rx: 3 }),
-    svgElement('rect', { class: 'preview-vehicle__wheel', x: 7, y: 11, width: 10, height: 6, rx: 3 }),
-    svgElement('path', { class: 'preview-vehicle__body', d: 'M -15 -14 H 8 Q 17 -14 20 -5 L 22 0 L 20 5 Q 17 14 8 14 H -15 Q -21 14 -21 8 V -8 Q -21 -14 -15 -14 Z' }),
-    svgElement('rect', { class: 'preview-vehicle__window', x: -11, y: -8, width: 19, height: 16, rx: 5 })
+    svgElement('circle', { class: 'preview-radio', r: 42 }),
+    svgElement('circle', { class: 'preview-beacon', r: 24 }),
+    svgElement('path', { d: 'M -9 -12 L 14 0 -9 12 -5 0 Z', class: 'preview-direction' })
   );
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  if (!reduced && relativeMotionPath) vehicle.append(svgElement('animateMotion', { dur: '4.6s', repeatCount: '1', fill: 'freeze', path: relativeMotionPath, rotate: 'auto' }));
+  if (!reduced && relativeMotionPath) {
+    vehicle.append(svgElement('animateMotion', { dur: '4.6s', repeatCount: '1', fill: 'freeze', path: relativeMotionPath, rotate: 'auto' }));
+    const trail = svgElement('path', { d: toPath(motionVertices), pathLength: 1, class: 'preview-trail', 'stroke-dasharray': 1 });
+    trail.append(svgElement('animate', { attributeName: 'stroke-dashoffset', from: 1, to: 0, dur: '4.6s', repeatCount: '1', fill: 'freeze' }));
+    svg.querySelector('.journey-route')?.append(trail);
+  }
   vehicleShell.append(vehicle);
   svg.append(vehicleShell);
   wrapper.append(svg);
@@ -475,10 +471,10 @@ export function createRouteSelector(options) {
   const activeEdges = new Set(options.activeEdgeIds ?? []);
   const interactive = options.interactive ?? true;
   const headingId = `${options.id}-heading`;
-  const heading = el('h2', { id: headingId, className: 'section-title' }, options.label);
+  const heading = el('h2', { id: headingId, className: 'section-title' }, icon(interactive ? 'pin' : 'route'), options.label);
   const mapHint = el('p', { className: 'map-hint', id: `${options.id}-hint` }, options.hint ?? (interactive
-    ? '可以在地圖或站點列表中選擇，兩邊會同步更新。'
-    : '車輛位置只會顯示在固定路線上，不公開精確座標。'));
+    ? '點選站點清單或地圖，兩邊會同步。'
+    : '僅顯示沿線位置，不公開精確座標。'));
   const keyboardHint = interactive ? el('p', { className: 'sr-only' }, '地圖可用方向鍵切換站點，按 Enter 或空白鍵選取。') : null;
   const svg = /** @type {SVGSVGElement} */ (svgElement('svg', {
     id: `${options.id}-svg`, viewBox: '0 0 1000 650', class: 'route-map', role: interactive ? 'group' : 'img', 'aria-labelledby': headingId, 'aria-describedby': `${options.id}-hint`
@@ -496,7 +492,17 @@ export function createRouteSelector(options) {
   // 像壞掉。被隱藏的只有「站點」：狀態頁上，中途經過的站沒有作用。
   appendStopApproaches(svg, shownStops, siteId);
   appendRouteNetwork(svg, journeyEdges, options.id, true, siteId);
-  appendJourneyRoute(svg, options.id, journeyParts, options.vehiclePosition);
+  appendJourneyRoute(svg, journeyParts, options.vehiclePosition);
+  // A marker at the very end gets covered by the stop. Place the arrow on
+  // the actual line, including on return trips and on the exhibition loop.
+  const motionPath = /** @type {SVGPathElement|null} */ (svg.querySelector('.journey-motion-path'));
+  if (motionPath && typeof motionPath.getTotalLength === 'function') {
+    const { x, y, heading: angle } = pointAndHeadingOnPath(motionPath, .65);
+    svg.append(svgElement('path', {
+      class: 'route-arrow', 'aria-hidden': 'true', d: 'M -16 -16 18 0 -16 16 -9 0 Z',
+      transform: `translate(${x} ${y}) rotate(${angle})`
+    }));
+  }
   appendStationLabels(svg, shownStops, siteId);
 
   const stopLayer = svgElement('g', { class: 'stop-layer' });
@@ -504,6 +510,19 @@ export function createRouteSelector(options) {
   let rovingIndex = Math.max(0, enabledLocations.findIndex((location) => location.code === options.selectedCode));
   /** @type {SVGGElement[]} */
   const stopGroups = [];
+  // Choosing a stop re-renders the selector. Keep the same input surface open
+  // and return keyboard focus to its new instance.
+  function selectStop(code, onMap) {
+    const expanded = svg.closest('details')?.open;
+    const restoreFocus = onMap || document.activeElement?.matches('input[type="radio"]');
+    options.onSelect?.(code);
+    const nextSvg = document.getElementById(svg.id);
+    const overview = nextSvg?.closest('details');
+    if (overview && expanded) overview.open = true;
+    if (!restoreFocus) return;
+    const target = onMap ? nextSvg?.querySelector('.map-stop[tabindex="0"]') : document.getElementById(`${options.id}-${code}`);
+    if (target instanceof SVGElement || target instanceof HTMLElement) target.focus({ preventScroll: true });
+  }
   siteLocations.forEach((location) => {
     if (shownStops && !shownStops.has(location.code)) return;
     const point = stopPoint(location.routeNodeId);
@@ -526,7 +545,8 @@ export function createRouteSelector(options) {
     badge.textContent = isPickup ? '放' : isDropoff ? '收' : '';
     group.append(hit, circle, badge);
     if (interactive && !isDisabled) {
-      const choose = () => options.onSelect?.(location.code);
+      group.setAttribute('aria-pressed', String(isSelected));
+      const choose = () => selectStop(location.code, true);
       group.addEventListener('click', choose);
       group.addEventListener('keydown', (event) => {
         const keyboardEvent = /** @type {KeyboardEvent} */ (event);
@@ -553,7 +573,7 @@ export function createRouteSelector(options) {
     ...siteLocations.map((location, index) => {
       const inputId = `${options.id}-${location.code}`;
       const disabledReason = location.code === options.pickupCode ? '與放件地點相同，不可選' : '車端尚未支援這組直達路線，不可選';
-      const input = el('input', { type: 'radio', id: inputId, name: options.id, value: location.code, checked: options.selectedCode === location.code, disabled: !interactive || disabled.has(location.code), onchange: () => options.onSelect?.(location.code) });
+      const input = el('input', { type: 'radio', id: inputId, name: options.id, value: location.code, checked: options.selectedCode === location.code, disabled: !interactive || disabled.has(location.code), onchange: () => selectStop(location.code, false) });
       return el('label', { className: `location-option${options.selectedCode === location.code ? ' is-selected' : ''}${disabled.has(location.code) ? ' is-disabled' : ''}`, htmlFor: inputId },
         input,
         el('span', { className: 'location-symbol', 'aria-hidden': 'true' }, options.pickupCode === location.code ? '放' : options.dropoffCode === location.code ? '收' : String(index + 1).padStart(2, '0')),
@@ -561,18 +581,26 @@ export function createRouteSelector(options) {
           el('strong', {}, location.name),
           el('span', {}, location.detail),
           disabled.has(location.code) ? el('small', {}, disabledReason) : null
-        )
+        ),
+        interactive ? el('span', { className: 'option-indicator', 'aria-hidden': 'true' },
+          options.selectedCode === location.code ? icon('check') : null) : null
       );
     })
   );
-  const mapPanel = el('div', { className: 'map-panel' }, svg);
+  const mapPanel = el('div', { className: 'map-panel' }, svg,
+    options.onlyDeliveryStops && journeyParts.length ? el('div', { className: 'map-legend' },
+      el('span', { className: 'key-remaining' }, '待行駛'),
+      svg.querySelector('.journey-segment--traveled') ? el('span', { className: 'key-traveled' }, '已行駛') : null,
+      svg.querySelector('.vehicle-marker') ? el('span', { className: 'key-vehicle' }, '車輛位置') : null
+    ) : null
+  );
   const listPanel = el('div', { className: 'list-panel' }, list);
   let content;
   if (options.compact) {
     content = el('div', { className: 'compact-destination-layout' },
       listPanel,
       el('details', { className: 'route-overview' },
-        el('summary', {}, `查看${siteById(siteId)?.name ?? ''}路線`),
+        el('summary', {}, icon('map'), `查看${siteById(siteId)?.name ?? ''}路線`, icon('chevron')),
         mapPanel
       )
     );

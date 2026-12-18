@@ -32,9 +32,8 @@ export function el(tag, attributes = {}, ...children) {
   return /** @type {HTMLElementTagNameMap[K]} */ (node);
 }
 
-/** @param {string} label */
-export function projectMark(label = 'GBM') {
-  return el('span', { className: 'project-mark', 'aria-label': 'Go by myself 專案標誌' }, label);
+export function projectMark() {
+  return el('img', { className: 'project-mark', alt: '', width: 40, height: 40, src: '/mark.svg' });
 }
 
 /** @param {string} message @param {'polite'|'assertive'} [mode] */

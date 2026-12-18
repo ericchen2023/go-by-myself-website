@@ -63,7 +63,7 @@ export function pickupOpenAction(onConfirm, vehicle = {}) {
         el('li', {}, '確認艙內沒有遺留物。'),
         el('li', {}, '完整關閉艙門。')),
     doorless
-      ? el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm }, '已關閉艙門')
+      ? el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm }, '確認已取走物品')
       : el('p', {}, '系統會等待車輛回報取物與關門結果；網頁不能自行把投遞標示為完成。')
   );
 }
