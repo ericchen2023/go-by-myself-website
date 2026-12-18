@@ -1,10 +1,12 @@
-![GoByMyself 雙行字標與前往花創展場的四輪自走車](docs/assets/cover.svg)
+[![GoByMyself 花創展場｜播放 1 分 25 秒的寄件與取件流程影片](docs/assets/film-banner.webp)](https://go-by-myself-website.vercel.app/?site=huachuang#film)
 
 # 自走車投遞體驗
 
-**[花創展場](https://go-by-myself-website.vercel.app/?site=huachuang)** · **[校園](https://go-by-myself-website.vercel.app/?site=campus)** · [文件中心](docs/README.md) · [驗證進度](docs/IMPLEMENTATION_STATUS.md)
+**[▶ 觀看流程影片](https://go-by-myself-website.vercel.app/?site=huachuang#film)**　[1080p MP4](https://go-by-myself-website.vercel.app/media/huachuang.mp4) · [繁中字幕](public/media/huachuang.vtt)
 
-用 **GoByMyself** 從花創大門寄一份文件到側門，或從校園的圖資中心送到行政大樓。你可以在同一個分頁裡扮演寄件人和收件人，沿著地圖追蹤車輛，最後用展示碼完成取件。
+在 **GoByMyself** 的 85 秒示範中，自走車從側門沿展場左側開到大門，載著文件原路返回。影片可分段觀看，從選站、開艙放件到憑碼取件，跟著寄件人和收件人看完整趟投遞。
+
+**立即體驗**　[花創展場](https://go-by-myself-website.vercel.app/?site=huachuang) · [校園](https://go-by-myself-website.vercel.app/?site=campus)　｜　[文件中心](docs/README.md) · [驗證進度](docs/IMPLEMENTATION_STATUS.md)
 
 **學生專題，非官方服務。** 公開展示免登入，使用模擬車輛，不會派出實車或寄送通知。請只填寫虛構資料。
 
