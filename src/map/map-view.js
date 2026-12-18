@@ -26,25 +26,26 @@ const STOP_APPROACHES = Object.freeze({
   SIDE_GATE: Object.freeze({ dx: 0, dy: 0, bendDx: 0, bendDy: 0 })
 });
 
+const hallCenter = nodeById.get('MAIN_GATE').x;
 const STOP_LABELS = Object.freeze({
   LIBRARY: { x: 128, y: 354, anchor: 'middle' },
   HSS2: { x: 430, y: 570, anchor: 'middle' },
   HSS1: { x: 695, y: 474, anchor: 'middle' },
   ADMIN: { x: 887, y: 94, anchor: 'middle' },
-  MAIN_GATE: { x: 430, y: 68, anchor: 'middle' },
-  SIDE_GATE: { x: 430, y: 606, anchor: 'middle' }
+  MAIN_GATE: { x: hallCenter, y: 68, anchor: 'middle' },
+  SIDE_GATE: { x: hallCenter, y: 606, anchor: 'middle' }
 });
 
 // Decorative context behind the two gates. Only the graph supplies geometry.
 /** @param {SVGSVGElement} svg @param {string} siteId */
 function appendSiteLandmarks(svg, siteId) {
   if (siteId !== 'huachuang') return;
-  const layer = svgElement('g', { class: 'map-landmark', 'aria-hidden': 'true' });
-  const label = svgElement('text', { x: 430, y: 455, 'text-anchor': 'middle', class: 'map-landmark__label' });
+  const layer = svgElement('g', { class: 'map-landmark', 'aria-hidden': 'true', transform: `translate(${hallCenter} 0)` });
+  const label = svgElement('text', { x: 0, y: 455, 'text-anchor': 'middle', class: 'map-landmark__label' });
   label.textContent = siteById(siteId)?.name;
   layer.append(
-    svgElement('path', { class: 'map-landmark__wall', d: 'M 375 180 H 136 V 470 H 375 M 485 180 H 710 V 470 H 485' }),
-    svgElement('image', { href: hallArtwork, x: 158, y: 185, width: 530, height: 254, class: 'map-hall' }),
+    svgElement('path', { class: 'map-landmark__wall', d: 'M -55 180 H -288 V 470 H -55 M 55 180 H 288 V 470 H 55' }),
+    svgElement('image', { href: hallArtwork, x: -265, y: 185, width: 530, height: 254, class: 'map-hall' }),
     label
   );
   svg.append(layer);
