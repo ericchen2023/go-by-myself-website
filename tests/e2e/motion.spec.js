@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectLeftRoute } from './huachuang-route.js';
 
 async function beginDispatch(page) {
   await page.goto('/');
@@ -73,6 +74,7 @@ test('exhibition preview follows the graph around both corners in either directi
   await page.goto('/?site=huachuang');
   for (const reverse of [false, true]) {
     if (reverse) await page.getByRole('button', { name: '反向' }).click();
+    await expectLeftRoute(page, reverse ? '側門' : '大門');
     const error = await page.locator('#home-route-preview').evaluate((svg) => {
       if (!(svg instanceof SVGSVGElement)) throw new Error('Missing route preview');
       const route = /** @type {SVGPathElement} */ (svg.querySelector('.journey-motion-path'));
