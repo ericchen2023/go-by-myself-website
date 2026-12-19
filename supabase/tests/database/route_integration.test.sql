@@ -1,5 +1,5 @@
 begin;
-select plan(111);
+select plan(113);
 
 select ok(
   has_schema_privilege('authenticated', 'private', 'USAGE'),
@@ -920,9 +920,11 @@ select throws_ok(
   'once the code has been mailed the sender cannot have a copy of it'
 );
 
--- 有艙門的車不得由網頁宣告取件完成 —— 那是感測器的工作。
+-- 有艙門而且有門感測器的車不得由網頁宣告取件完成 —— 那是感測器的工作。
 update public.deliveries set status = 'compartment_open_for_recipient', version = version + 1, updated_at = now()
 where id = (select delivery_four from route_test_context);
+update public.vehicles set has_door_sensor = true
+where id = (select vehicle_id from public.deliveries where id = (select delivery_four from route_test_context));
 do $$ begin
   -- 要驗的是「有艙門」這道閘門，所以得先過 service_role 那道，否則只會撞到前者。
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -935,6 +937,23 @@ select throws_ok(
   'P0001',
   'DELIVERY_INVALID_TRANSITION',
   'a vehicle that has a compartment still needs its own evidence, not a web click'
+);
+-- 只有電鎖、沒有門感測器（GBM-01 的 ESP32）就沒有回報可等，收件人確認才結束得了。
+update public.vehicles set has_door_sensor = false
+where id = (select vehicle_id from public.deliveries where id = (select delivery_four from route_test_context));
+select is(
+  (public.confirm_recipient_pickup(
+    (select public_ref from public.deliveries where id = (select delivery_four from route_test_context)),
+    gen_random_uuid()
+  ))->'delivery'->>'status',
+  'completed',
+  'a compartment lock without a door sensor lets the recipient finish the pickup'
+);
+select is(
+  (select safe_metadata->>'compartment' from public.delivery_status_history
+   where delivery_id = (select delivery_four from route_test_context) order by version desc limit 1),
+  'lock_without_door_sensor',
+  'that pickup is recorded as the recipient''s word, not a sensor reading'
 );
 
 
