@@ -75,7 +75,7 @@ function initialState() {
     servicePairs: [],
     /** @type {{type: string, state: string, errorCode: string|null}|null} 車輛對最近一筆指令的回應 */
     command: null,
-    /** @type {{hasCompartment: boolean}|null} 車輛能力；沒有艙門時流程改由當事人確認 */
+    /** @type {{hasCompartment: boolean, hasDoorSensor?: boolean}|null} 車輛能力；沒有艙門或沒有門感測器時流程改由當事人確認 */
     vehicle: null,
     /** @type {string|null} 剛產生的取件碼。只活在這一輪畫面裡，伺服器只存 digest */
     pickupCode: null,
@@ -320,9 +320,12 @@ export class ProductionAdapter {
     const projection = await this.#publicInvoke('GET_PICKUP_CONTEXT', { publicRef });
     // 取件頁要知道這台車有沒有艙門才知道該顯示什麼；context 把它放在 pickupContext 裡。
     const hasCompartment = projection?.pickupContext?.hasCompartment;
+    // 有電鎖但沒有門感測器時，取件完成由收件人確認；舊的 context 沒有這個欄位，就不帶。
+    const hasDoorSensor = projection?.pickupContext?.hasDoorSensor;
     this.#patch({
       ...this.#withLocalTelemetryReceipt(projection),
-      vehicle: hasCompartment === undefined ? this.state.vehicle : { hasCompartment },
+      vehicle: hasCompartment === undefined ? this.state.vehicle
+        : (hasDoorSensor === undefined ? { hasCompartment } : { hasCompartment, hasDoorSensor }),
       actionError: null
     });
   }
