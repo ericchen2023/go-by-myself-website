@@ -50,11 +50,15 @@ export function loadButtonLabel() { return '確認已放入並關門'; }
  * 有艙門的車，取件完成要等車輛自己回報取物與關門 —— 網頁不能替感測器發言。
  * 沒有艙門的車沒有那個回報可等，收件人自己確認就是唯一存在的訊號；少了這個
  * 按鈕，取件頁就是一條走不完的路。
+ * 有艙門但只有電鎖、沒有門感測器的車（GBM-01 的 ESP32 電鎖）同樣沒有回報可等：
+ * 艙門由電鎖打開，關門與取物由收件人確認。
  * @param {() => void} onConfirm
- * @param {{hasCompartment?: boolean}} [vehicle]
+ * @param {{hasCompartment?: boolean, hasDoorSensor?: boolean}} [vehicle]
  */
 export function pickupOpenAction(onConfirm, vehicle = {}) {
   const doorless = vehicle.hasCompartment === false;
+  const unsensedDoor = vehicle.hasCompartment === true && vehicle.hasDoorSensor === false;
+  const recipientConfirms = doorless || unsensedDoor;
   return el('section', { className: 'pickup-phase pickup-phase--open', role: 'status' },
     el('h2', {}, doorless ? '可以取件了' : '艙門已確認開啟'),
     doorless
@@ -65,9 +69,10 @@ export function pickupOpenAction(onConfirm, vehicle = {}) {
       : el('ol', { className: 'instruction-list' },
         el('li', {}, '取出你的物品。'),
         el('li', {}, '確認艙內沒有遺留物。'),
-        el('li', {}, '完整關閉艙門。')),
-    doorless
-      ? el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm }, '確認已取走物品')
+        el('li', {}, unsensedDoor ? '關好艙門後再按下確認。' : '完整關閉艙門。')),
+    recipientConfirms
+      ? el('button', { className: 'button button--primary button--full', type: 'button', onclick: onConfirm },
+        unsensedDoor ? '確認已取走物品並關好艙門' : '確認已取走物品')
       : el('p', {}, '系統會等待車輛回報取物與關門結果；網頁不能自行把投遞標示為完成。')
   );
 }

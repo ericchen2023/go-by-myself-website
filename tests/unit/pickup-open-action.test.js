@@ -30,6 +30,28 @@ test('says nothing about a door the vehicle does not have', () => {
   expect(doorless.textContent).not.toContain('艙內沒有遺留物');
 });
 
+/**
+ * GBM-01's compartment is opened by an ESP32 lock that cannot tell whether the
+ * door is shut. With a door but no sensor, nothing will ever report the pickup,
+ * so the recipient confirms it — and is asked to close the door first.
+ */
+test('a lock without a door sensor lets the recipient confirm after closing the door', () => {
+  const confirm = vi.fn();
+  const section = pickupOpenAction(confirm, { hasCompartment: true, hasDoorSensor: false });
+  const button = section.querySelector('button');
+
+  expect(button?.textContent).toBe('確認已取走物品並關好艙門');
+  expect(section.textContent).toContain('關好艙門後再按下確認');
+  button?.click();
+  expect(confirm).toHaveBeenCalledOnce();
+});
+
+test('a door with a sensor still waits for the sensor', () => {
+  const section = pickupOpenAction(vi.fn(), { hasCompartment: true, hasDoorSensor: true });
+
+  expect(section.querySelector('button')).toBeNull();
+});
+
 test('waits for the vehicle when nothing is known about it', () => {
   // Absent capability must not be read as "no door" — that would let the page
   // declare a pickup the robot alone can witness.
